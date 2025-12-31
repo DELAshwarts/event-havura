@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Phase 0: Digital Setup & Architecture</title>
+    <style>
+        :root {
+            --bg-color: #F4F5F7;
+            --lane-header-width: 150px;
+            --card-width: 145px;
+            --border-color: #CFD8DC;
+            
+            /* Roles */
+            --role-admin: #E0F7FA;   /* Cyan - System Architect */
+            --role-pm: #ECEFF1;      /* Gray - Management */
+            --role-team: #FFF3E0;    /* Orange - Users */
+            
+            --status-done: #4CAF50;
+            --status-info: #2196F3;
+            --status-crit: #F44336;
+            
+            --line-color: #546E7A;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            color: #263238;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* HEADER */
+        .header-panel {
+            flex: 0 0 auto;
+            background: white;
+            padding: 10px 20px;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 45px;
+            z-index: 200;
+        }
+        h2 { margin: 0; font-size: 16px; }
+
+        /* MAIN WRAPPER */
+        .main-wrapper {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .scroll-container {
+            width: 100%;
+            height: 100%;
+            overflow-x: auto;
+            overflow-y: hidden;
+            background: white;
+        }
+
+        .swimlane-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-width: 1200px;
+            transform-origin: top left;
+            transition: transform 0.2s ease-out;
+        }
+
+        /* TIMELINE HEADER ROW */
+        .timeline-header-row {
+            height: 40px;
+            background: #F8F9FA;
+            border-bottom: 2px solid #B0BEC5;
+            position: relative;
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        
+        .timeline-placeholder {
+            width: var(--lane-header-width);
+            border-right: 2px solid var(--border-color);
+            height: 100%;
+            background: #ECEFF1;
+            flex-shrink: 0;
+            position: sticky;
+            left: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            color: #78909C;
+        }
+
+        /* OVERLAY LINES */
+        .overlay-lines {
+            position: absolute;
+            top: 40px;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .v-line {
+            position: absolute;
+            top: 0; bottom: 0;
+            width: 1px;
+            background-color: var(--line-color);
+        }
+
+        /* Positions (Setup Phase) */
+        .pos-setup { left: 170px; border-left: 2px solid #2196F3; } 
+        .pos-access { left: 550px; border-style: dashed; }
+        .pos-templates { left: 850px; border-style: dashed; }
+        .pos-kickoff { left: 1150px; border-width: 3px; border-color: #000; } /* T-90 Start */
+
+        /* Labels */
+        .t-label {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 10px;
+            font-weight: bold;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            white-space: nowrap;
+            z-index: 60;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .lbl-setup { background: #2196F3; left: 170px; }
+        .lbl-access { background: #78909C; left: 550px; }
+        .lbl-templates { background: #78909C; left: 850px; }
+        .lbl-kickoff { background: #000; left: 1150px; }
+
+        /* Zones */
+        .zone-setup {
+            position: absolute;
+            top: 0; bottom: 0;
+            left: 170px; width: 980px;
+            background: rgba(33, 150, 243, 0.05);
+            z-index: 0;
+        }
+
+        /* LANES */
+        .lane {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            position: relative;
+        }
+        .lane:last-child { border-bottom: none; }
+
+        .lane-header {
+            width: var(--lane-header-width);
+            height: 100%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 11px;
+            text-transform: uppercase;
+            border-right: 2px solid var(--border-color);
+            padding: 5px;
+            text-align: center;
+            background: inherit;
+            position: sticky;
+            left: 0;
+            z-index: 40;
+        }
+
+        /* Role Styles */
+        .role-admin { background-color: var(--role-admin); border-right-color: #80DEEA; }
+        .role-pm { background-color: var(--role-pm); border-right-color: #B0BEC5; }
+        .role-team { background-color: var(--role-team); border-right-color: #FFCC80; }
+
+        /* Track & Cards */
+        .track {
+            flex-grow: 1;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            position: relative;
+        }
+
+        .step {
+            background: white;
+            border: 1px solid #B0BEC5;
+            border-radius: 4px;
+            padding: 8px;
+            width: var(--card-width);
+            font-size: 11px;
+            position: relative;
+            z-index: 10;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            flex-shrink: 0;
+            max-height: 85%;
+        }
+        
+        .step strong { display: block; margin-bottom: 2px; font-size: 11px; color: #000; }
+        .step span { font-size: 10px; color: #546E7A; line-height: 1.1; }
+
+        .arrow-right::after {
+            content: '→';
+            position: absolute;
+            right: -25px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #90A4AE;
+            font-size: 16px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 1px 4px;
+            border-radius: 2px;
+            font-size: 9px;
+            font-weight: bold;
+            color: white;
+            margin-top: 3px;
+            align-self: flex-start;
+        }
+        .b-crit { background: var(--status-crit); }
+        .b-ok   { background: var(--status-done); }
+        .b-info { background: var(--status-info); }
+
+    </style>
+</head>
+<body>
+
+    <div class="header-panel">
+        <div>
+            <h2>Нулевой Цикл (Phase 0: Setup)</h2>
+            <span style="font-size: 12px; color: #78909C;">Подготовка к старту проекта</span>
+        </div>
+        <div style="font-size: 12px;">
+            ZOOM: <input type="range" id="zoomRange" min="0.6" max="1.1" step="0.05" value="1.0">
+        </div>
+    </div>
+
+    <div class="main-wrapper">
+        <div class="scroll-container">
+            <div class="swimlane-container" id="chartArea">
+                
+                <!-- TIMELINE LABELS -->
+                <div class="timeline-header-row">
+                    <div class="timeline-placeholder">SETUP WEEK</div>
+                    <div class="t-label lbl-setup">DAY 1: ECOSYSTEM</div>
+                    <div class="t-label lbl-access">DAY 3: ACCESS</div>
+                    <div class="t-label lbl-templates">DAY 5: TEMPLATES</div>
+                    <div class="t-label lbl-kickoff">DAY 7: PROJECT START</div>
+                </div>
+
+                <!-- OVERLAY LINES -->
+                <div class="overlay-lines">
+                    <div class="zone-setup"></div>
+                    
+                    <div class="v-line pos-setup"></div>
+                    <div class="v-line pos-access"></div>
+                    <div class="v-line pos-templates"></div>
+                    <div class="v-line pos-kickoff"></div>
+                </div>
+
+                <!-- LANE 1: Admin / System Architect -->
+                <div class="lane">
+                    <div class="lane-header role-admin">Системный<br>Админ</div>
+                    <div class="track">
+                        <!-- Day 1 -->
+                        <div class="step arrow-right" style="margin-left: 20px;">
+                            <strong>1. Google Drive</strong>
+                            <span>Создание дерева папок</span>
+                            <div class="badge b-info">00-05</div>
+                        </div>
+
+                        <div class="step arrow-right" style="margin-left: 30px;">
+                            <strong>2. Мессенджеры</strong>
+                            <span>Создание каналов Slack/TG</span>
+                            <div class="badge b-info">#general</div>
+                        </div>
+
+                        <!-- Day 3 -->
+                        <div class="step arrow-right" style="margin-left: 50px;">
+                            <strong>3. Права</strong>
+                            <span>Настройка доступов (View/Edit)</span>
+                            <div class="badge b-crit">Security</div>
+                        </div>
+
+                        <div style="flex-grow: 1"></div>
+                    </div>
+                </div>
+
+                <!-- LANE 2: Project Manager -->
+                <div class="lane">
+                    <div class="lane-header role-pm">Project<br>Manager</div>
+                    <div class="track">
+                        <div style="width: 200px;"></div>
+
+                        <!-- Parallel to Day 1-2 -->
+                        <div class="step arrow-right" style="margin-left: 170px;">
+                            <strong>1.1 Правила</strong>
+                            <span>Написание Wiki / FAQ</span>
+                            <div class="badge b-ok">How-to</div>
+                        </div>
+
+                        <!-- Day 5 Templates -->
+                        <div class="step arrow-right" style="margin-left: 280px;">
+                            <strong>4. Шаблоны</strong>
+                            <span>Бюджет, Тайминг, Договор</span>
+                            <div class="badge b-ok">Standards</div>
+                        </div>
+
+                        <!-- Day 7 -->
+                        <div class="step" style="margin-right: 20px;">
+                            <strong>5. Onboarding</strong>
+                            <span>Рассылка доступов команде</span>
+                            <div class="badge b-crit">Launch</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 3: Core Team -->
+                <div class="lane">
+                    <div class="lane-header role-team">Команда<br>(Core)</div>
+                    <div class="track">
+                        <div style="width: 550px;"></div>
+
+                        <!-- Testing Access -->
+                        <div class="step arrow-right">
+                            <strong>3.1 Тест входа</strong>
+                            <span>Проверка ссылок и папок</span>
+                        </div>
+
+                        <div style="flex-grow: 1"></div>
+
+                        <!-- Kickoff Meeting -->
+                        <div class="step" style="margin-right: 20px;">
+                            <strong>6. Kick-off</strong>
+                            <span>Первый общий созвон</span>
+                            <div class="badge b-crit">Start T-90</div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const slider = document.getElementById('zoomRange');
+        const chart = document.getElementById('chartArea');
+
+        slider.oninput = function() {
+            const val = this.value;
+            chart.style.transform = `scale(${val})`;
+            if(val < 1) {
+                chart.style.height = (100 / val) + "%";
+                chart.style.width = (100 / val) + "%";
+            } else {
+                chart.style.height = "100%";
+                chart.style.width = "100%";
+            }
+        }
+    </script>
+</body>
+</html>

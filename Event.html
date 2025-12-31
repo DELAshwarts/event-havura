@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Grand Festival Schedule (5 Tracks)</title>
+    <style>
+        :root {
+            --bg-body: #F0F2F5;
+            --border-color: #D1D5DB;
+            --text-main: #1F2937;
+            
+            /* Lecture Tracks Colors */
+            --t1-bg: #EBF8FF; --t1-border: #3182CE; /* Hall 1 Blue */
+            --t2-bg: #F3E8FF; --t2-border: #805AD5; /* Hall 2 Purple */
+            --t3-bg: #FFFAF0; --t3-border: #DD6B20; /* Hall 3 Orange */
+            
+            /* Other Tracks */
+            --t-kids: #FEFCBF; --t-kids-border: #D69E2E; /* Kids Yellow */
+            --t-fair: #F0FFF4; --t-fair-border: #38A169; /* Fair Green */
+            
+            --break-bg: #E5E7EB;
+            --lunch-bg: #D1FAE5;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+        }
+
+        h2 { margin: 0 0 10px 0; color: #111827; font-size: 24px; }
+        .subtitle { margin-bottom: 20px; color: #6B7280; font-size: 14px; }
+
+        /* SCROLL CONTAINER */
+        .grid-wrapper {
+            overflow-x: auto;
+            padding-bottom: 20px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+
+        /* GRID DEFINITION */
+        .schedule-grid {
+            display: grid;
+            /* Time | Hall 1 | Hall 2 | Hall 3 | Kids | Fair */
+            grid-template-columns: 80px 1fr 1fr 1fr 1fr 1fr; 
+            gap: 10px;
+            min-width: 1400px; /* Широкая таблица! */
+            padding: 20px;
+        }
+
+        /* HEADERS */
+        .header {
+            font-weight: 800;
+            text-transform: uppercase;
+            text-align: center;
+            padding: 12px;
+            border-bottom: 4px solid;
+            position: sticky;
+            top: 0;
+            background: white;
+            z-index: 50;
+            font-size: 12px;
+            letter-spacing: 0.5px;
+        }
+
+        /* TIME COLUMN */
+        .time-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 14px;
+            color: #4B5563;
+            border-right: 1px solid #E5E7EB;
+        }
+        .time-dur { font-size: 10px; color: #9CA3AF; margin-top: 4px; }
+
+        /* CARDS */
+        .card {
+            padding: 10px;
+            border-radius: 6px;
+            border-left: 4px solid;
+            font-size: 12px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            background: white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+        }
+        .card:hover { transform: translateY(-2px); box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        
+        .card strong { display: block; margin-bottom: 4px; font-size: 13px; color: #000; }
+        .card span { color: #4B5563; line-height: 1.3; }
+
+        /* COLOR CLASSES */
+        .c-h1 { background: var(--t1-bg); border-color: var(--t1-border); }
+        .c-h2 { background: var(--t2-bg); border-color: var(--t2-border); }
+        .c-h3 { background: var(--t3-bg); border-color: var(--t3-border); }
+        .c-fair { background: var(--t-fair); border-color: var(--t-fair-border); }
+
+        /* KIDS SUB-CARDS */
+        .kids-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            height: 100%;
+        }
+        .kids-card {
+            background: var(--t-kids);
+            border-left: 4px solid var(--t-kids-border);
+            padding: 8px;
+            border-radius: 4px;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .k-time { font-size: 9px; font-weight: bold; color: #D69E2E; margin-bottom: 2px; }
+
+        /* BREAKS & LUNCH */
+        .row-break {
+            grid-column: 1 / -1;
+            background-color: var(--break-bg);
+            color: #6B7280;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+            padding: 8px;
+            text-align: center;
+            border-radius: 4px;
+            letter-spacing: 1px;
+        }
+
+        .row-lunch {
+            grid-column: 1 / -1;
+            background-color: var(--lunch-bg);
+            color: #065F46;
+            font-size: 14px;
+            font-weight: 800;
+            text-transform: uppercase;
+            padding: 15px;
+            text-align: center;
+            border-radius: 6px;
+            border: 1px dashed #10B981;
+        }
+
+        /* Final Short Slot Warning */
+        .warn-time { color: #DC2626; }
+        .warn-border { border-left-color: #DC2626 !important; }
+
+    </style>
+</head>
+<body>
+
+    <h2>Сетка Фестиваля (3 Лектория + Дети + Ярмарка)</h2>
+    <div class="subtitle">Скролльте таблицу вправо → | 5 одновременных потоков</div>
+
+    <div class="grid-wrapper">
+        <div class="schedule-grid">
+            
+            <!-- HEADERS -->
+            <div class="header" style="border-bottom:none;">Время</div>
+            <div class="header" style="border-color: #3182CE; color:#2C5282;">ЗАЛ 1<br>Хард / IT</div>
+            <div class="header" style="border-color: #805AD5; color:#553C9A;">ЗАЛ 2<br>Общество</div>
+            <div class="header" style="border-color: #DD6B20; color:#9C4221;">ЗАЛ 3<br>Кейсы</div>
+            <div class="header" style="border-color: #D69E2E; color:#975A16;">ДЕТИ<br>6-12 лет</div>
+            <div class="header" style="border-color: #38A169; color:#276749;">ЯРМАРКА<br>НКО</div>
+
+            <!-- SLOT 1 -->
+            <div class="time-col">
+                11:00<br>-<br>12:30
+                <span class="time-dur">90 min</span>
+            </div>
+            
+            <div class="card c-h1">
+                <strong>Лекция 1.1</strong>
+                <span>Цифровые тренды</span>
+            </div>
+            <div class="card c-h2">
+                <strong>Лекция 2.1</strong>
+                <span>Психология команд</span>
+            </div>
+            <div class="card c-h3">
+                <strong>Лекция 3.1</strong>
+                <span>Успешные кейсы НКО</span>
+            </div>
+            
+            <div class="kids-stack">
+                <div class="kids-card">
+                    <span class="k-time">11:00-11:45</span>
+                    <strong>Игры</strong>
+                    <span>Знакомство</span>
+                </div>
+                <div class="kids-card">
+                    <span class="k-time">11:45-12:30</span>
+                    <strong>МК: Лепка</strong>
+                </div>
+            </div>
+            
+            <div class="card c-fair">
+                <strong>Открытие</strong>
+                <span>Старт работы стендов</span>
+            </div>
+
+            <!-- BREAK -->
+            <div class="row-break">12:30 — 12:45 • Перерыв (15 мин) • Смена залов</div>
+
+            <!-- SLOT 2 -->
+            <div class="time-col">
+                12:45<br>-<br>14:15
+                <span class="time-dur">90 min</span>
+            </div>
+            
+            <div class="card c-h1">
+                <strong>Лекция 1.2</strong>
+                <span>Разработка и ИИ</span>
+            </div>
+            <div class="card c-h2">
+                <strong>Лекция 2.2</strong>
+                <span>Софт-скиллы лидера</span>
+            </div>
+            <div class="card c-h3">
+                <strong>Лекция 3.2</strong>
+                <span>Фандрайзинг</span>
+            </div>
+            
+            <div class="kids-stack">
+                <div class="kids-card">
+                    <span class="k-time">12:45-13:30</span>
+                    <strong>Научное шоу</strong>
+                </div>
+                <div class="kids-card">
+                    <span class="k-time">13:30-14:15</span>
+                    <strong>Квиз</strong>
+                </div>
+            </div>
+            
+            <div class="card c-fair">
+                <strong>Демо-сессия</strong>
+                <span>Интерактив</span>
+            </div>
+
+            <!-- LUNCH -->
+            <div class="row-lunch">
+                🍽 14:15 — 15:00 • БОЛЬШОЙ ОБЕД (45 МИН)
+            </div>
+
+            <!-- SLOT 3 -->
+            <div class="time-col">
+                15:00<br>-<br>16:30
+                <span class="time-dur">90 min</span>
+            </div>
+            
+            <div class="card c-h1">
+                <strong>Лекция 1.3</strong>
+                <span>Безопасность</span>
+            </div>
+            <div class="card c-h2">
+                <strong>Лекция 2.3</strong>
+                <span>Выгорание</span>
+            </div>
+            <div class="card c-h3">
+                <strong>Лекция 3.3</strong>
+                <span>Личный бренд</span>
+            </div>
+            
+            <div class="kids-stack">
+                <div class="kids-card">
+                    <span class="k-time">15:00-15:45</span>
+                    <strong>Танцы</strong>
+                </div>
+                <div class="kids-card">
+                    <span class="k-time">15:45-16:30</span>
+                    <strong>Поделки</strong>
+                </div>
+            </div>
+            
+            <div class="card c-fair">
+                <strong>Мастермайнд</strong>
+                <span>Круглый стол</span>
+            </div>
+
+            <!-- BREAK -->
+            <div class="row-break">16:30 — 16:45 • Перерыв (15 мин)</div>
+
+            <!-- SLOT 4 (SHORT) -->
+            <div class="time-col warn-time">
+                16:45<br>-<br>18:00
+                <span class="time-dur" style="font-weight:bold">75 min</span>
+            </div>
+            
+            <div class="card c-h1 warn-border">
+                <strong>Лекция 1.4 (Блиц)</strong>
+                <span>Тренды 2026</span>
+            </div>
+            <div class="card c-h2 warn-border">
+                <strong>Лекция 2.4 (Блиц)</strong>
+                <span>Вопросы-Ответы</span>
+            </div>
+            <div class="card c-h3 warn-border">
+                <strong>Лекция 3.4 (Блиц)</strong>
+                <span>Истории успеха</span>
+            </div>
+            
+            <div class="kids-stack">
+                <div class="kids-card warn-border" style="flex-grow:2">
+                    <span class="k-time">16:45-18:00</span>
+                    <strong>Дискотека</strong>
+                    <span>Финал</span>
+                </div>
+            </div>
+            
+            <div class="card c-fair warn-border">
+                <strong>Розыгрыш</strong>
+                <span>Лотерея</span>
+            </div>
+
+            <!-- END -->
+            <div class="row-break" style="background:#1F2937; color:white;">
+                18:00 — 19:00 • ОБЩИЙ НЕТВОРКИНГ И ЗАКРЫТИЕ
+            </div>
+
+        </div>
+    </div>
+
+</body>
+</html>

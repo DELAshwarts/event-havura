@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Marketing Timeline (Deadlines)</title>
+    <style>
+        :root {
+            --bg-color: #F4F5F7;
+            --lane-header-width: 140px;
+            --card-width: 145px;
+            --border-color: #CFD8DC;
+            
+            /* Roles */
+            --role-strat: #ECEFF1;  /* Gray */
+            --role-design: #F3E5F5; /* Purple */
+            --role-smm: #FFF3E0;    /* Orange */
+            --role-pr: #E8F5E9;     /* Green */
+            
+            --status-done: #4CAF50;
+            --status-wait: #FF9800;
+            --status-crit: #F44336;
+            
+            --line-color: #546E7A;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            color: #2C3E50;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* HEADER */
+        .header-panel {
+            flex: 0 0 auto;
+            background: white;
+            padding: 10px 20px;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 45px;
+            z-index: 200;
+        }
+        h2 { margin: 0; font-size: 16px; }
+
+        /* MAIN WRAPPER */
+        .main-wrapper {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .scroll-container {
+            width: 100%;
+            height: 100%;
+            overflow-x: auto;
+            overflow-y: hidden;
+            background: white;
+        }
+
+        .swimlane-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-width: 1500px;
+            transform-origin: top left;
+            transition: transform 0.2s ease-out;
+        }
+
+        /* TIMELINE HEADER ROW */
+        .timeline-header-row {
+            height: 40px;
+            background: #F8F9FA;
+            border-bottom: 2px solid #B0BEC5;
+            position: relative;
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        
+        .timeline-placeholder {
+            width: var(--lane-header-width);
+            border-right: 2px solid var(--border-color);
+            height: 100%;
+            background: #ECEFF1;
+            flex-shrink: 0;
+            position: sticky;
+            left: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            color: #78909C;
+        }
+
+        /* OVERLAY LINES */
+        .overlay-lines {
+            position: absolute;
+            top: 40px;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .v-line {
+            position: absolute;
+            top: 0; bottom: 0;
+            width: 1px;
+            background-color: var(--line-color);
+        }
+
+        /* Positions */
+        .pos-60 { left: 300px; border-left: 2px solid #3F51B5; } /* Launch */
+        .pos-30 { left: 700px; border-style: dashed; } /* Boost */
+        .pos-14 { left: 1100px; border-width: 2px; border-color: #D32F2F; } /* Print Lock */
+        .pos-0  { left: 1400px; border-width: 3px; border-color: #000; }    /* Event */
+
+        /* Labels */
+        .t-label {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 10px;
+            font-weight: bold;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            white-space: nowrap;
+            z-index: 60;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .lbl-60 { background: #3F51B5; left: 300px; }
+        .lbl-30 { background: #78909C; left: 700px; }
+        .lbl-14 { background: #D32F2F; left: 1100px; }
+        .lbl-0  { background: #000; left: 1400px; }
+
+        /* Zones */
+        .zone-digital {
+            position: absolute;
+            top: 0; bottom: 0;
+            left: 300px; width: 800px;
+            background: rgba(63, 81, 181, 0.03);
+            z-index: 0;
+        }
+        .zone-print {
+            position: absolute;
+            top: 0; bottom: 0;
+            left: 1100px; right: 0;
+            background: rgba(244, 67, 54, 0.05); /* Print danger zone */
+            z-index: 0;
+            border-left: 1px solid #ffcdd2;
+        }
+
+        /* LANES */
+        .lane {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            position: relative;
+        }
+        .lane:last-child { border-bottom: none; }
+
+        .lane-header {
+            width: var(--lane-header-width);
+            height: 100%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 11px;
+            text-transform: uppercase;
+            border-right: 2px solid var(--border-color);
+            padding: 5px;
+            text-align: center;
+            background: inherit;
+            position: sticky;
+            left: 0;
+            z-index: 40;
+        }
+
+        /* Role Styles */
+        .role-strat { background-color: var(--role-strat); border-right-color: #CFD8DC; }
+        .role-design{ background-color: var(--role-design); border-right-color: #E1BEE7; }
+        .role-smm   { background-color: var(--role-smm); border-right-color: #FFE0B2; }
+        .role-pr    { background-color: var(--role-pr); border-right-color: #C8E6C9; }
+
+        /* Track & Cards */
+        .track {
+            flex-grow: 1;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            position: relative;
+        }
+
+        .step {
+            background: white;
+            border: 1px solid #B0BEC5;
+            border-radius: 4px;
+            padding: 8px;
+            width: var(--card-width);
+            font-size: 11px;
+            position: relative;
+            z-index: 10;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            flex-shrink: 0;
+            max-height: 85%;
+        }
+        
+        .step strong { display: block; margin-bottom: 2px; font-size: 11px; color: #000; }
+        .step span { font-size: 10px; color: #546E7A; line-height: 1.1; }
+
+        .arrow-right::after {
+            content: '→';
+            position: absolute;
+            right: -25px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #90A4AE;
+            font-size: 16px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 1px 4px;
+            border-radius: 2px;
+            font-size: 9px;
+            font-weight: bold;
+            color: white;
+            margin-top: 3px;
+            align-self: flex-start;
+        }
+        .b-crit { background: var(--status-crit); }
+        .b-ok   { background: var(--status-done); }
+        .b-wait { background: var(--status-wait); }
+
+    </style>
+</head>
+<body>
+
+    <div class="header-panel">
+        <div>
+            <h2>Маркетинг: Временная шкала (Timeline)</h2>
+            <span style="font-size: 12px; color: #78909C;">Критическая точка: T-14 (Переход Дизайна в Print)</span>
+        </div>
+        <div style="font-size: 12px;">
+            ZOOM: <input type="range" id="zoomRange" min="0.6" max="1.1" step="0.05" value="1.0">
+        </div>
+    </div>
+
+    <div class="main-wrapper">
+        <div class="scroll-container">
+            <div class="swimlane-container" id="chartArea">
+                
+                <!-- TIMELINE LABELS -->
+                <div class="timeline-header-row">
+                    <div class="timeline-placeholder">TIMELINE</div>
+                    <div class="t-label lbl-60">T-60: LAUNCH</div>
+                    <div class="t-label lbl-30">T-30: BOOST</div>
+                    <div class="t-label lbl-14">T-14: PRINT LOCK</div>
+                    <div class="t-label lbl-0">EVENT DAY</div>
+                </div>
+
+                <!-- OVERLAY LINES -->
+                <div class="overlay-lines">
+                    <div class="zone-digital"></div>
+                    <div class="zone-print"></div>
+                    
+                    <div class="v-line pos-60"></div>
+                    <div class="v-line pos-30"></div>
+                    <div class="v-line pos-14"></div>
+                    <div class="v-line pos-0"></div>
+                </div>
+
+                <!-- LANE 1: Director -->
+                <div class="lane">
+                    <div class="lane-header role-strat">Маркетинг<br>Директор</div>
+                    <div class="track">
+                        <!-- Before T-60 -->
+                        <div class="step arrow-right" style="margin-left: 20px;">
+                            <strong>1. Концепция</strong>
+                            <span>Утверждение ЦА</span>
+                        </div>
+
+                        <!-- At T-60 -->
+                        <div class="step arrow-right" style="margin-left: 50px;">
+                            <strong>2. Медиаплан</strong>
+                            <span>Бюджеты</span>
+                            <div class="badge b-ok">Start</div>
+                        </div>
+
+                        <div style="flex-grow: 1"></div>
+                        <div class="step" style="margin-right: 50px;">
+                            <strong>7. Контроль</strong>
+                            <span>Сверка CPL</span>
+                            <div class="badge b-crit">Метрики</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 2: Design -->
+                <div class="lane">
+                    <div class="lane-header role-design">Дизайн</div>
+                    <div class="track">
+                        <!-- Must be before T-60 -->
+                        <div class="step arrow-right" style="margin-left: 50px;">
+                            <strong>1.1 Key Visual</strong>
+                            <span>Стиль и Лого</span>
+                            <div class="badge b-crit">Блокер</div>
+                        </div>
+
+                        <!-- After T-60 -->
+                        <div class="step arrow-right" style="margin-left: 120px;">
+                            <strong>3. Шаблоны</strong>
+                            <span>Figma для SMM</span>
+                        </div>
+
+                        <!-- Near T-30 -->
+                        <div class="step arrow-right" style="margin-left: 200px;">
+                            <strong>6. Креативы</strong>
+                            <span>Для Таргета</span>
+                            <div class="badge b-wait">Digital</div>
+                        </div>
+
+                        <!-- AT T-14 -->
+                        <div class="step" style="margin-left: 230px;">
+                            <strong>8. Застройка</strong>
+                            <span>Пресс-волл, Нави</span>
+                            <div class="badge b-crit">PRINT</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 3: SMM -->
+                <div class="lane">
+                    <div class="lane-header role-smm">SMM</div>
+                    <div class="track">
+                        <div style="width: 320px;"></div> <!-- Waiting for KV -->
+
+                        <div class="step arrow-right">
+                            <strong>4. Контент-план</strong>
+                            <span>Сетка постов</span>
+                        </div>
+
+                        <!-- T-30 Zone -->
+                        <div class="step arrow-right" style="margin-left: 230px;">
+                            <strong>9. Таргет</strong>
+                            <span>Активная реклама</span>
+                            <div class="badge b-ok">Traffic</div>
+                        </div>
+
+                        <div style="flex-grow: 1"></div>
+                        <div class="step" style="margin-right: 20px;">
+                            <strong>11. Live</strong>
+                            <span>Сториз с площадки</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 4: PR -->
+                <div class="lane">
+                    <div class="lane-header role-pr">PR</div>
+                    <div class="track">
+                        <!-- Before T-60 -->
+                        <div class="step arrow-right" style="margin-left: 100px;">
+                            <strong>2.1 База СМИ</strong>
+                            <span>Сбор контактов</span>
+                        </div>
+
+                        <!-- Between 60 and 30 -->
+                        <div class="step arrow-right" style="margin-left: 250px;">
+                            <strong>5.1 Партнерка</strong>
+                            <span>Анонсы по бартеру</span>
+                        </div>
+
+                        <!-- Deadline T-3 (near T-0) -->
+                        <div class="step" style="margin-left: 450px;">
+                            <strong>10. Аккред</strong>
+                            <span>Закрытие списков</span>
+                            <div class="badge b-wait">Stop</div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const slider = document.getElementById('zoomRange');
+        const chart = document.getElementById('chartArea');
+
+        slider.oninput = function() {
+            const val = this.value;
+            chart.style.transform = `scale(${val})`;
+            if(val < 1) {
+                chart.style.height = (100 / val) + "%";
+                chart.style.width = (100 / val) + "%";
+            } else {
+                chart.style.height = "100%";
+                chart.style.width = "100%";
+            }
+        }
+    </script>
+</body>
+</html>

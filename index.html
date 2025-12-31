@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Event Master Hub: Full Lifecycle</title>
+    <style>
+        :root {
+            --bg-color: #F4F5F7;
+            --lane-header-width: 160px;
+            --card-width: 140px;
+            --border-color: #CFD8DC;
+            
+            /* Lane Colors */
+            --role-setup: #E0F7FA;    /* Cyan */
+            --role-pm: #ECEFF1;       /* Gray */
+            --role-market: #FFF3E0;   /* Orange */
+            --role-partner: #F3E5F5;  /* Purple */
+            --role-content: #E3F2FD;  /* Blue */
+            --role-ops: #E8F5E9;      /* Green */
+            --role-close: #FFEBEE;    /* Red */
+            
+            --line-color: #546E7A;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            color: #2C3E50;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden; /* Скролл на body запрещен, скроллим контейнер */
+        }
+
+        /* HEADER */
+        .header-panel {
+            flex: 0 0 auto;
+            background: white;
+            padding: 10px 20px;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 50px;
+            z-index: 200;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        
+        .header-left { display: flex; align-items: center; gap: 15px; }
+        .tip { font-size: 11px; color: #78909C; background: #ECEFF1; padding: 4px 8px; border-radius: 4px; }
+
+        /* MAIN WRAPPER */
+        .main-wrapper {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* SCROLL CONTAINER - ТЕПЕРЬ С ВЕРТИКАЛЬНЫМ СКРОЛЛОМ */
+        .scroll-container {
+            width: 100%;
+            height: 100%;
+            overflow: auto; /* Авто-скролл и по X, и по Y */
+            background: white;
+        }
+
+        /* CHART CONTAINER */
+        .swimlane-container {
+            display: flex;
+            flex-direction: column;
+            /* Убрали height: 100%, чтобы контент мог растягиваться */
+            min-height: 850px; /* Гарантированная высота, чтобы не плющило */
+            min-width: 1700px;
+            transform-origin: top left;
+            transition: transform 0.2s ease-out;
+            padding-bottom: 20px; /* Отступ снизу */
+        }
+
+        /* TIMELINE HEADER ROW */
+        .timeline-header-row {
+            height: 45px;
+            background: #F8F9FA;
+            border-bottom: 2px solid #B0BEC5;
+            position: sticky; /* Липкий заголовок при вертикальном скролле */
+            top: 0;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        
+        .timeline-placeholder {
+            width: var(--lane-header-width);
+            border-right: 2px solid var(--border-color);
+            height: 100%;
+            background: #ECEFF1;
+            flex-shrink: 0;
+            position: sticky;
+            left: 0;
+            z-index: 150;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            color: #78909C;
+            border-bottom: 2px solid #B0BEC5;
+        }
+
+        /* OVERLAY LINES */
+        .overlay-lines {
+            position: absolute;
+            top: 45px;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .v-line {
+            position: absolute;
+            top: 0; bottom: 0;
+            width: 1px;
+            background-color: var(--line-color);
+        }
+
+        /* Positions */
+        .pos-90 { left: 250px; border-left: 1px solid #ccc; width: 0; }
+        .pos-60 { left: 550px; border-style: dashed; }
+        .pos-30 { left: 850px; border-width: 2px; border-color: #F57C00; } 
+        .pos-14 { left: 1200px; border-width: 2px; border-color: #D32F2F; } 
+        .pos-0  { left: 1500px; border-width: 3px; border-color: #000; }    
+
+        /* Labels */
+        .t-label {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 10px;
+            font-weight: bold;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            white-space: nowrap;
+            z-index: 160;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .lbl-90 { background: #78909C; left: 250px; }
+        .lbl-60 { background: #1976D2; left: 550px; }
+        .lbl-30 { background: #F57C00; left: 850px; }
+        .lbl-14 { background: #D32F2F; left: 1200px; }
+        
+        /* EVENT DAY BUTTON GROUP */
+        .event-btn-group {
+            position: absolute;
+            left: 1500px;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            gap: 5px;
+            z-index: 160;
+        }
+
+        .lbl-0-btn { 
+            background: #212121; 
+            color: white;
+            font-size: 10px;
+            font-weight: bold;
+            padding: 4px 8px;
+            border-radius: 4px;
+            text-decoration: none;
+            border: 1px solid white;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .lbl-0-btn:hover { transform: scale(1.05); background: #424242; }
+        .lbl-vol { background: #E65100; border-color: #FFB74D; }
+
+        /* Zones */
+        .zone-prod {
+            position: absolute;
+            top: 0; bottom: 0;
+            left: 1200px; right: 0;
+            background: rgba(244, 67, 54, 0.05);
+            z-index: 0;
+            border-left: 1px solid #ffcdd2;
+        }
+
+        /* LANES */
+        .lane {
+            flex: 1; /* Растягиваться равномерно */
+            display: flex;
+            align-items: stretch; /* Растягивать контент по высоте */
+            border-bottom: 1px solid var(--border-color);
+            position: relative;
+            min-height: 110px; /* Минимальная высота дорожки */
+        }
+        .lane:last-child { border-bottom: none; }
+
+        /* INTERACTIVE HEADERS */
+        .lane-header {
+            width: var(--lane-header-width);
+            flex-shrink: 0; /* Не сжимать заголовок */
+            border-right: 2px solid var(--border-color);
+            padding: 0;
+            text-align: center;
+            background: inherit;
+            position: sticky;
+            left: 0;
+            z-index: 40;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: stretch;
+        }
+        
+        .header-link {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            color: inherit;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+            transition: background 0.2s;
+            padding: 5px;
+        }
+        .header-link:hover { background: rgba(0,0,0,0.05); }
+
+        .sub-link {
+            height: 24px;
+            background: white;
+            border-top: 1px solid #CFD8DC;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            color: #546E7A;
+            text-decoration: none;
+            font-weight: bold;
+            transition: background 0.1s;
+        }
+        .sub-link:hover { background: #E3F2FD; color: #1565C0; }
+
+        .icon { font-size: 16px; margin-bottom: 4px; }
+
+        /* Track & Cards */
+        .track {
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            position: relative;
+        }
+
+        .step {
+            background: white;
+            border: 1px solid #B0BEC5;
+            border-radius: 4px;
+            padding: 8px;
+            width: var(--card-width);
+            font-size: 11px;
+            position: relative;
+            z-index: 10;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            flex-shrink: 0;
+            height: 70px; /* Фикс высота карточки для красоты */
+        }
+        
+        .step strong { display: block; margin-bottom: 4px; font-size: 12px; color: #000; }
+        .step span { font-size: 10px; color: #546E7A; line-height: 1.2; }
+
+        .arrow-right::after {
+            content: '→';
+            position: absolute;
+            right: -25px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #90A4AE;
+            font-size: 16px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 5px;
+            border-radius: 3px;
+            font-size: 9px;
+            font-weight: bold;
+            color: white;
+            margin-top: auto; /* Прижать к низу карточки */
+            align-self: flex-start;
+        }
+        .b-crit { background: var(--status-crit); }
+        .b-ok   { background: var(--status-done); }
+        .b-wait { background: var(--status-wait); }
+        .b-info { background: #2196F3; color: white; }
+
+    </style>
+</head>
+<body>
+
+    <div class="header-panel">
+        <div class="header-left">
+            <h2>Master Plan Hub (Scrollable)</h2>
+            <span class="tip">Используйте прокрутку, если не влезает</span>
+        </div>
+        <div style="font-size: 12px;">
+            ZOOM: <input type="range" id="zoomRange" min="0.6" max="1.1" step="0.05" value="1.0">
+        </div>
+    </div>
+
+    <div class="main-wrapper">
+        <div class="scroll-container">
+            <div class="swimlane-container" id="chartArea">
+                
+                <!-- TIMELINE LABELS -->
+                <div class="timeline-header-row">
+                    <div class="timeline-placeholder">TIMELINE</div>
+                    <div class="t-label lbl-90">T-90: START</div>
+                    <div class="t-label lbl-60">T-60: ACTIVE</div>
+                    <div class="t-label lbl-30">T-30: GO / NO-GO</div>
+                    <div class="t-label lbl-14">T-14: PROD LOCK</div>
+                    
+                    <!-- EVENT DAY BUTTONS -->
+                    <div class="event-btn-group">
+                        <a href="event_day_1030.html" target="_blank" class="lbl-0-btn" title="Тайминг дня и эфира">
+                            ⏱️ RUN OF SHOW
+                        </a>
+                        <a href="volunteers_day_ops.html" target="_blank" class="lbl-0-btn lbl-vol" title="Работа волонтеров">
+                            👷 VOLUNTEERS
+                        </a>
+                    </div>
+                </div>
+
+                <!-- OVERLAY LINES -->
+                <div class="overlay-lines">
+                    <div class="zone-prod"></div>
+                    
+                    <div class="v-line pos-90"></div>
+                    <div class="v-line pos-60"></div>
+                    <div class="v-line pos-30"></div>
+                    <div class="v-line pos-14"></div>
+                    <div class="v-line pos-0"></div>
+                </div>
+
+                <!-- LANE 0: SETUP -->
+                <div class="lane">
+                    <div class="lane-header role-setup">
+                        <a href="phase_zero_setup.html" target="_blank" class="header-link">
+                            <span class="icon">🛠️</span> 0. Настройка
+                            <span class="sub">🔍 Открыть</span>
+                        </a>
+                    </div>
+                    <div class="track">
+                        <div class="step arrow-right" style="margin-left: 50px;">
+                            <strong>Структура</strong>
+                            <span>G-Drive & Slack</span>
+                            <div class="badge b-info">Architecture</div>
+                        </div>
+                        <div style="flex-grow: 1"></div>
+                    </div>
+                </div>
+
+                <!-- LANE 1: Project Management -->
+                <div class="lane">
+                    <div class="lane-header role-pm">
+                        <a href="pm_timeline.html" target="_blank" class="header-link">
+                            <span class="icon">💼</span> Управление
+                            <span class="sub">🔍 Открыть</span>
+                        </a>
+                    </div>
+                    <div class="track">
+                        <div class="step arrow-right" style="margin-left: 200px;">
+                            <strong>1. Kick-off</strong>
+                            <span>Концепция, P&L</span>
+                        </div>
+                        <div class="step arrow-right" style="margin-left: 450px;">
+                            <strong>3. Контроль</strong>
+                            <span>Сверка бюджета</span>
+                            <div class="badge b-crit">Решение</div>
+                        </div>
+                        <div style="flex-grow: 1"></div>
+                        <div class="step" style="margin-right: 50px;">
+                            <strong>7. Финал</strong>
+                            <span>Сдача Run of Show</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 2: Marketing -->
+                <div class="lane">
+                    <div class="lane-header role-market">
+                        <a href="marketing_timeline.html" target="_blank" class="header-link">
+                            <span class="icon">📢</span> Маркетинг
+                            <span class="sub">🔍 Открыть</span>
+                        </a>
+                    </div>
+                    <div class="track">
+                        <div class="step arrow-right" style="margin-left: 250px;">
+                            <strong>1.1 Стратегия</strong>
+                            <span>Лендинг, KV</span>
+                        </div>
+                        <div class="step arrow-right" style="margin-left: 170px;">
+                            <strong>2. Трафик</strong>
+                            <span>Запуск рекламы</span>
+                            <div class="badge b-ok">Sales</div>
+                        </div>
+                        <div class="step arrow-right" style="margin-left: 560px;">
+                            <strong>5. Дожим</strong>
+                            <span>Retention</span>
+                        </div>
+                        <div style="flex-grow: 1"></div>
+                    </div>
+                </div>
+
+                <!-- LANE 3: Partners -->
+                <div class="lane">
+                    <div class="lane-header role-partner">
+                        <a href="partners_timeline.html" target="_blank" class="header-link">
+                            <span class="icon">🤝</span> Партнеры
+                            <span class="sub">🔍 Открыть</span>
+                        </a>
+                    </div>
+                    <div class="track">
+                        <div style="width: 250px;"></div>
+                        <div class="step arrow-right">
+                            <strong>1.2 Упаковка</strong>
+                            <span>Пакеты, Слоты</span>
+                        </div>
+                        <div class="step arrow-right" style="margin-left: 140px;">
+                            <strong>2.1 Продажи</strong>
+                            <span>Активный обзвон</span>
+                        </div>
+                        <div class="step arrow-right" style="margin-left: 210px;">
+                            <strong>3.1 Оплаты</strong>
+                            <span>Сбор денег</span>
+                            <div class="badge b-crit">DeadLine</div>
+                        </div>
+                        <div style="flex-grow: 1"></div>
+                    </div>
+                </div>
+
+                <!-- LANE 4: Content & Schedule -->
+                <div class="lane">
+                    <div class="lane-header role-content">
+                        <a href="speaker_timeline.html" target="_blank" class="header-link">
+                            <span class="icon">🎤</span> Спикеры
+                            <span class="sub">🔍 Открыть</span>
+                        </a>
+                        <a href="Event.html" target="_blank" class="sub-link">
+                            📅 Сетка Расписания
+                        </a>
+                    </div>
+                    <div class="track">
+                        <div style="width: 400px;"></div>
+                        <div class="step arrow-right">
+                            <strong>2.2 Программа</strong>
+                            <span>Хедлайнеры</span>
+                            <div class="badge b-ok">50% Lineup</div>
+                        </div>
+                        <div class="step arrow-right" style="margin-left: 560px;">
+                            <strong>5.1 Материалы</strong>
+                            <span>Сбор презентаций</span>
+                            <div class="badge b-wait">Drafts</div>
+                        </div>
+                        <div style="flex-grow: 1"></div>
+                    </div>
+                </div>
+
+                <!-- LANE 5: Ops & Tech -->
+                <div class="lane">
+                    <div class="lane-header role-ops">
+                        <div class="header-link" style="cursor: default; background: inherit;">
+                            <span class="icon">🏗️</span> Ops & Tech
+                        </div>
+                        <a href="procurement_timeline.html" target="_blank" class="sub-link">📦 Закупки</a>
+                        <a href="tech_full_screen.html" target="_blank" class="sub-link">🔌 Техника</a>
+                        <a href="volunteers_timeline.html" target="_blank" class="sub-link">👥 Волонтеры</a>
+                    </div>
+                    <div class="track">
+                        <div class="step arrow-right" style="margin-left: 250px;">
+                            <strong>1.3 Площадка</strong>
+                            <span>Бронь, Договор</span>
+                        </div>
+                        <div class="step arrow-right" style="margin-left: 550px;">
+                            <strong>3.2 Закупки</strong>
+                            <span>Тендеры</span>
+                        </div>
+                        <div class="step arrow-right" style="margin-left: 210px;">
+                            <strong>5.2 Печать</strong>
+                            <span>Мерч, Баннеры</span>
+                            <div class="badge b-crit">Lock</div>
+                        </div>
+                        <div style="flex-grow: 1"></div>
+                        <div class="step" style="margin-right: 10px;">
+                            <strong>8. Монтаж</strong>
+                            <span>Застройка</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 6: CLOSURE -->
+                <div class="lane">
+                    <div class="lane-header role-close">
+                        <a href="closure_feedback.html" target="_blank" class="header-link">
+                            <span class="icon">🏁</span> Закрытие
+                            <span class="sub">🔍 Открыть</span>
+                        </a>
+                    </div>
+                    <div class="track">
+                        <div style="flex-grow: 1"></div>
+                        <!-- Placed AFTER Event Day -->
+                        <div class="step arrow-right" style="margin-right: 10px; border-left: 3px solid #D32F2F;">
+                            <strong>T+14 Финиш</strong>
+                            <span>Акты, Отчеты</span>
+                            <div class="badge b-crit">Money Close</div>
+                        </div>
+                        
+                        <div class="step" style="margin-right: 5px;">
+                            <strong>T+30 Архив</strong>
+                            <span>База знаний</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const slider = document.getElementById('zoomRange');
+        const chart = document.getElementById('chartArea');
+
+        slider.oninput = function() {
+            const val = this.value;
+            chart.style.transform = `scale(${val})`;
+            // Хак для корректного скролла при уменьшении масштаба
+            if(val < 1) {
+                chart.style.width = (100 / val) + "%";
+            } else {
+                chart.style.width = "100%";
+            }
+        }
+    </script>
+</body>
+</html>

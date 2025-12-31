@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Procurement Timeline (Fixed Labels)</title>
+    <style>
+        :root {
+            --bg-color: #F4F5F7;
+            --lane-header-width: 140px;
+            --card-width: 135px;
+            --border-color: #CFD8DC;
+            
+            /* Colors */
+            --role-manager: #E3F2FD;
+            --role-buyer: #FFF3E0;
+            --role-finance: #FFEBEE;
+            --role-vendor: #E8F5E9;
+            
+            --status-crit: #D32F2F;
+            --status-ok: #388E3C;
+            --status-wait: #F9A825;
+            
+            --time-line-color: #546E7A;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            color: #263238;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* HEADER */
+        .header-panel {
+            flex: 0 0 auto;
+            background: white;
+            padding: 10px 20px;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 50px;
+            z-index: 200;
+        }
+        h2 { margin: 0; font-size: 16px; }
+
+        /* MAIN WRAPPER */
+        .main-wrapper {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .scroll-container {
+            width: 100%;
+            height: 100%;
+            overflow-x: auto;
+            overflow-y: hidden;
+            background: white;
+        }
+
+        .swimlane-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-width: 1400px;
+            transform-origin: top left;
+            transition: transform 0.2s ease-out;
+        }
+
+        /* TIMELINE HEADER ROW (NEW) */
+        .timeline-header-row {
+            height: 40px; /* Выделенная высота под даты */
+            background: #F8F9FA;
+            border-bottom: 2px solid #B0BEC5;
+            position: relative;
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        
+        .timeline-label-placeholder {
+            width: var(--lane-header-width);
+            border-right: 2px solid var(--border-color);
+            height: 100%;
+            background: #ECEFF1;
+            flex-shrink: 0;
+            position: sticky;
+            left: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            color: #78909C;
+        }
+
+        /* LANE SETUP */
+        .lane {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            box-sizing: border-box;
+            position: relative; /* Context for lines */
+        }
+        .lane:last-child { border-bottom: none; }
+
+        .lane-header {
+            width: var(--lane-header-width);
+            height: 100%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 11px;
+            text-transform: uppercase;
+            border-right: 2px solid var(--border-color);
+            padding: 5px;
+            text-align: center;
+            background: inherit;
+            position: sticky;
+            left: 0;
+            z-index: 40;
+        }
+
+        /* Colors */
+        .role-manager { background-color: var(--role-manager); border-right-color: #90CAF9; }
+        .role-buyer   { background-color: var(--role-buyer); border-right-color: #FFCC80; }
+        .role-finance { background-color: var(--role-finance); border-right-color: #EF9A9A; }
+        .role-vendor  { background-color: var(--role-vendor); border-right-color: #A5D6A7; }
+
+        /* TRACK */
+        .track {
+            flex-grow: 1;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            position: relative;
+        }
+
+        /* --- VERTICAL LINES (Spanning full height) --- */
+        /* We place these in a separate absolute container overlay */
+        .overlay-lines {
+            position: absolute;
+            top: 40px; /* Start below header */
+            bottom: 0;
+            left: 0;
+            right: 0;
+            pointer-events: none;
+            z-index: 1; /* Below cards (cards are z:2) */
+        }
+
+        .v-line {
+            position: absolute;
+            top: 0; bottom: 0;
+            width: 1px;
+            background-color: var(--time-line-color);
+        }
+
+        /* Positions */
+        .pos-start { left: 160px; border-left: 1px solid #ccc; width: 0; } /* offset by header width approx */
+        .pos-45 { left: 340px; border-style: dashed; }
+        .pos-14 { left: 740px; border-width: 2px; border-color: #F57C00; }
+        .pos-3  { left: 1140px; border-width: 2px; border-color: #D32F2F; }
+        .pos-event { left: 1340px; border-width: 3px; border-color: #000; }
+
+        /* LABELS (Inside Timeline Header) */
+        .t-label {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 10px;
+            font-weight: bold;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            white-space: nowrap;
+            z-index: 60;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        
+        .lbl-start { background: #78909C; left: 160px; }
+        .lbl-45 { background: #78909C; left: 340px; }
+        .lbl-14 { background: #F57C00; left: 740px; }
+        .lbl-3 { background: #D32F2F; left: 1140px; }
+        .lbl-event { background: #000; left: 1340px; }
+
+        /* RED ZONE BG */
+        .zone-critical {
+            position: absolute;
+            top: 0; bottom: 0;
+            left: 740px; /* Match pos-14 */
+            right: 0;
+            background: rgba(255, 235, 238, 0.4); 
+            z-index: 0;
+        }
+
+        /* CARDS */
+        .step {
+            background: white;
+            border: 1px solid #B0BEC5;
+            border-radius: 4px;
+            padding: 6px;
+            width: var(--card-width);
+            font-size: 10px;
+            position: relative;
+            z-index: 10; /* Above lines */
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            flex-shrink: 0;
+            max-height: 85%;
+        }
+        
+        .step strong { display: block; margin-bottom: 2px; font-size: 11px; color: #000; }
+        .step span { font-size: 10px; color: #546E7A; line-height: 1.1; }
+
+        .arrow-right::after {
+            content: '→';
+            position: absolute;
+            right: -20px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #90A4AE;
+            font-size: 16px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 1px 4px;
+            border-radius: 2px;
+            font-size: 9px;
+            font-weight: bold;
+            color: white;
+            margin-top: 3px;
+            align-self: flex-start;
+        }
+        .b-crit { background: var(--status-crit); }
+        .b-ok   { background: var(--status-ok); }
+        .b-wait { background: var(--status-wait); }
+
+        /* Manual Spacing for cards */
+        .sp-1 { margin-left: 20px; }
+        .sp-2 { margin-left: 150px; }
+
+    </style>
+</head>
+<body>
+
+    <div class="header-panel">
+        <div>
+            <h2>Временная шкала Закупок (Исправленная)</h2>
+            <span style="font-size: 12px; color: #78909C;">Шкала времени теперь закреплена сверху</span>
+        </div>
+        <div class="zoom-controls">
+            ZOOM: <input type="range" id="zoomRange" min="0.6" max="1.1" step="0.05" value="1.0">
+        </div>
+    </div>
+
+    <div class="main-wrapper">
+        <div class="scroll-container">
+            <div class="swimlane-container" id="chartArea">
+                
+                <!-- 1. TIMELINE HEADER (Labels live here) -->
+                <div class="timeline-header-row">
+                    <div class="timeline-label-placeholder">TIMELINE</div>
+                    
+                    <div class="t-label lbl-start">START</div>
+                    <div class="t-label lbl-45">T-45 Дней</div>
+                    <div class="t-label lbl-14">T-14: PRINT DEADLINE</div>
+                    <div class="t-label lbl-3">T-3: STOP</div>
+                    <div class="t-label lbl-event">EVENT DAY</div>
+                </div>
+
+                <!-- 2. VERTICAL LINES OVERLAY (Spans across all lanes) -->
+                <div class="overlay-lines">
+                    <div class="v-line pos-start"></div>
+                    <div class="v-line pos-45"></div>
+                    <div class="v-line pos-14"></div>
+                    <div class="zone-critical"></div> <!-- Red tint -->
+                    <div class="v-line pos-3"></div>
+                    <div class="v-line pos-event"></div>
+                </div>
+
+                <!-- 3. DATA LANES -->
+                
+                <!-- LANE 1: Manager -->
+                <div class="lane">
+                    <div class="lane-header role-manager">Заказчик</div>
+                    <div class="track">
+                        <!-- Card at Start -->
+                        <div class="step arrow-right sp-1">
+                            <strong>1. ТЗ (Крупное)</strong>
+                            <span>Кейтеринг, Застройка</span>
+                            <div class="badge b-wait">Тендер</div>
+                        </div>
+
+                        <!-- Card near T-45 -->
+                        <div class="step arrow-right sp-2">
+                            <strong>1.1 ТЗ (Мелочь)</strong>
+                            <span>Мерч, Бейджи</span>
+                            <div class="badge b-crit">Успеть!</div>
+                        </div>
+
+                        <div style="flex-grow: 1"></div>
+                        <div class="step" style="margin-right: 50px;">
+                            <strong>6. Приемка</strong>
+                            <span>Контроль на монтаже</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 2: Buyer -->
+                <div class="lane">
+                    <div class="lane-header role-buyer">Закупщик</div>
+                    <div class="track">
+                        <div class="step arrow-right" style="margin-left: 180px;">
+                            <strong>2. Сорсинг</strong>
+                            <span>Выбор поставщиков</span>
+                        </div>
+
+                        <div class="step arrow-right" style="margin-left: 50px;">
+                            <strong>3. Договор</strong>
+                            <span>Сбор счетов</span>
+                        </div>
+
+                        <div style="width: 200px;"></div>
+
+                        <div class="step arrow-right">
+                            <strong>5. Логистика</strong>
+                            <span>Доставка</span>
+                        </div>
+                        
+                        <div style="flex-grow: 1"></div>
+                        <div class="step">
+                            <strong>7. Закрытие</strong>
+                            <span>Сбор Актов</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 3: Finance -->
+                <div class="lane">
+                    <div class="lane-header role-finance">Финансы</div>
+                    <div class="track">
+                        <div style="width: 480px;"></div> <!-- Late Payment Zone -->
+                        
+                        <div class="step arrow-right">
+                            <strong>4. Оплата</strong>
+                            <span>Проводка платежей</span>
+                            <div class="badge b-crit">До T-14!</div>
+                        </div>
+                        
+                        <div style="flex-grow: 1"></div>
+                        <div class="step">
+                            <strong>8. Учет</strong>
+                            <span>Документы</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 4: Vendor -->
+                <div class="lane">
+                    <div class="lane-header role-vendor">Поставщик</div>
+                    <div class="track">
+                        <div style="width: 400px;"></div>
+                        
+                        <div class="step arrow-right">
+                            <strong>3.1 Счет</strong>
+                            <span>Выставление</span>
+                        </div>
+
+                        <div class="step arrow-right" style="margin-left: 80px;">
+                            <strong>4.1 Производство</strong>
+                            <span>Печать / Пошив</span>
+                            <div class="badge b-wait">Gap 10 дней</div>
+                        </div>
+
+                        <div class="step" style="margin-left: 40px;">
+                            <strong>5.1 Отгрузка</strong>
+                            <span>Вывоз на площадку</span>
+                            <div class="badge b-ok">Ready</div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const slider = document.getElementById('zoomRange');
+        const chart = document.getElementById('chartArea');
+
+        slider.oninput = function() {
+            const val = this.value;
+            chart.style.transform = `scale(${val})`;
+            if(val < 1) {
+                chart.style.height = (100 / val) + "%";
+                chart.style.width = (100 / val) + "%";
+            } else {
+                chart.style.height = "100%";
+                chart.style.width = "100%";
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Project Management Workflow</title>
+    <style>
+        :root {
+            --bg-color: #F4F5F7;
+            --lane-header-width: 140px;
+            --card-width: 145px;
+            --border-color: #CFD8DC;
+            
+            /* Roles */
+            --role-pm: #ECEFF1;       /* Gray - The Boss */
+            --role-finance: #FFEBEE;  /* Red - Budget/Legal */
+            --role-stake: #FFF8E1;    /* Gold - Owners/Client */
+            --role-team: #E3F2FD;     /* Blue - Team Sync */
+            
+            --status-done: #4CAF50;
+            --status-wait: #FF9800;
+            --status-crit: #F44336;
+            
+            --line-color: #546E7A;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            color: #2C3E50;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* HEADER */
+        .header-panel {
+            flex: 0 0 auto;
+            background: white;
+            padding: 10px 20px;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 45px;
+            z-index: 200;
+        }
+        h2 { margin: 0; font-size: 16px; }
+
+        /* MAIN WRAPPER */
+        .main-wrapper {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .scroll-container {
+            width: 100%;
+            height: 100%;
+            overflow-x: auto;
+            overflow-y: hidden;
+            background: white;
+        }
+
+        .swimlane-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-width: 1500px;
+            transform-origin: top left;
+            transition: transform 0.2s ease-out;
+        }
+
+        /* TIMELINE HEADER ROW */
+        .timeline-header-row {
+            height: 40px;
+            background: #F8F9FA;
+            border-bottom: 2px solid #B0BEC5;
+            position: relative;
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        
+        .timeline-placeholder {
+            width: var(--lane-header-width);
+            border-right: 2px solid var(--border-color);
+            height: 100%;
+            background: #ECEFF1;
+            flex-shrink: 0;
+            position: sticky;
+            left: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            color: #78909C;
+        }
+
+        /* OVERLAY LINES */
+        .overlay-lines {
+            position: absolute;
+            top: 40px;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .v-line {
+            position: absolute;
+            top: 0; bottom: 0;
+            width: 1px;
+            background-color: var(--line-color);
+        }
+
+        /* Positions */
+        .pos-90 { left: 160px; border-left: 1px solid #ccc; width: 0; }
+        .pos-60 { left: 450px; border-style: dashed; }
+        .pos-30 { left: 800px; border-width: 2px; border-color: #D32F2F; } /* GO NO GO */
+        .pos-7  { left: 1150px; border-width: 2px; border-color: #388E3C; } /* Cash Flow */
+        .pos-post { left: 1400px; border-width: 1px; border-color: #000; }  /* Post Event */
+
+        /* Labels */
+        .t-label {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 10px;
+            font-weight: bold;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            white-space: nowrap;
+            z-index: 60;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .lbl-90 { background: #78909C; left: 160px; }
+        .lbl-60 { background: #1976D2; left: 450px; }
+        .lbl-30 { background: #D32F2F; left: 800px; }
+        .lbl-7  { background: #388E3C; left: 1150px; }
+        .lbl-post { background: #000; left: 1400px; }
+
+        /* Zones */
+        .zone-risk {
+            position: absolute;
+            top: 0; bottom: 0;
+            left: 800px; width: 350px; /* From Go/NoGo to Event */
+            background: rgba(255, 152, 0, 0.05);
+            z-index: 0;
+            border-left: 1px solid #FFE0B2;
+        }
+
+        /* LANES */
+        .lane {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            position: relative;
+        }
+        .lane:last-child { border-bottom: none; }
+
+        .lane-header {
+            width: var(--lane-header-width);
+            height: 100%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 11px;
+            text-transform: uppercase;
+            border-right: 2px solid var(--border-color);
+            padding: 5px;
+            text-align: center;
+            background: inherit;
+            position: sticky;
+            left: 0;
+            z-index: 40;
+        }
+
+        /* Role Styles */
+        .role-pm { background-color: var(--role-pm); border-right-color: #B0BEC5; }
+        .role-finance { background-color: var(--role-finance); border-right-color: #EF9A9A; }
+        .role-stake { background-color: var(--role-stake); border-right-color: #FFE082; }
+        .role-team { background-color: var(--role-team); border-right-color: #90CAF9; }
+
+        /* Track & Cards */
+        .track {
+            flex-grow: 1;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            position: relative;
+        }
+
+        .step {
+            background: white;
+            border: 1px solid #B0BEC5;
+            border-radius: 4px;
+            padding: 8px;
+            width: var(--card-width);
+            font-size: 11px;
+            position: relative;
+            z-index: 10;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            flex-shrink: 0;
+            max-height: 85%;
+        }
+        
+        .step strong { display: block; margin-bottom: 2px; font-size: 11px; color: #000; }
+        .step span { font-size: 10px; color: #546E7A; line-height: 1.1; }
+
+        .arrow-right::after {
+            content: '→';
+            position: absolute;
+            right: -25px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #90A4AE;
+            font-size: 16px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 1px 4px;
+            border-radius: 2px;
+            font-size: 9px;
+            font-weight: bold;
+            color: white;
+            margin-top: 3px;
+            align-self: flex-start;
+        }
+        .b-crit { background: var(--status-crit); }
+        .b-ok   { background: var(--status-done); }
+        .b-wait { background: var(--status-wait); }
+
+    </style>
+</head>
+<body>
+
+    <div class="header-panel">
+        <div>
+            <h2>Project Management (Управление и Финансы)</h2>
+            <span style="font-size: 12px; color: #78909C;">Ключевое решение: T-30 (Go / No-Go)</span>
+        </div>
+        <div style="font-size: 12px;">
+            ZOOM: <input type="range" id="zoomRange" min="0.6" max="1.1" step="0.05" value="1.0">
+        </div>
+    </div>
+
+    <div class="main-wrapper">
+        <div class="scroll-container">
+            <div class="swimlane-container" id="chartArea">
+                
+                <!-- TIMELINE LABELS -->
+                <div class="timeline-header-row">
+                    <div class="timeline-placeholder">TIMELINE</div>
+                    <div class="t-label lbl-90">T-90: SETUP</div>
+                    <div class="t-label lbl-60">T-60: LEGAL</div>
+                    <div class="t-label lbl-30">T-30: GO / NO-GO</div>
+                    <div class="t-label lbl-7">T-7: CASH FLOW</div>
+                    <div class="t-label lbl-post">T+14: CLOSING</div>
+                </div>
+
+                <!-- OVERLAY LINES -->
+                <div class="overlay-lines">
+                    <div class="zone-risk"></div>
+                    
+                    <div class="v-line pos-90"></div>
+                    <div class="v-line pos-60"></div>
+                    <div class="v-line pos-30"></div>
+                    <div class="v-line pos-7"></div>
+                    <div class="v-line pos-post"></div>
+                </div>
+
+                <!-- LANE 1: Project Director -->
+                <div class="lane">
+                    <div class="lane-header role-pm">Project<br>Director</div>
+                    <div class="track">
+                        <!-- T-90 -->
+                        <div class="step arrow-right" style="margin-left: 20px;">
+                            <strong>1. Найм</strong>
+                            <span>Сбор команды (PM, Tech, Mkt)</span>
+                        </div>
+
+                        <!-- Before T-30 -->
+                        <div class="step arrow-right" style="margin-left: 170px;">
+                            <strong>3. Риск-сессия</strong>
+                            <span>Оценка продаж и сметы</span>
+                            <div class="badge b-wait">Analysis</div>
+                        </div>
+
+                        <!-- At T-30 -->
+                        <div class="step arrow-right" style="margin-left: 150px;">
+                            <strong>4. Решение</strong>
+                            <span>Утверждение финальной сметы</span>
+                            <div class="badge b-crit">Decision</div>
+                        </div>
+
+                        <div style="flex-grow: 1"></div>
+                        <div class="step" style="margin-right: 50px;">
+                            <strong>8. Дебрифинг</strong>
+                            <span>Разбор полетов</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 2: Finance & Legal -->
+                <div class="lane">
+                    <div class="lane-header role-finance">Финансы<br>& Юристы</div>
+                    <div class="track">
+                        <!-- Start -->
+                        <div class="step arrow-right" style="margin-left: 20px;">
+                            <strong>1.1 Бюджет (P&L)</strong>
+                            <span>План Доходов/Расходов</span>
+                            <div class="badge b-crit">Baseline</div>
+                        </div>
+
+                        <!-- T-60 -->
+                        <div class="step arrow-right" style="margin-left: 80px;">
+                            <strong>2. Договоры</strong>
+                            <span>Шаблоны для партнеров</span>
+                        </div>
+
+                        <!-- T-7 -->
+                        <div class="step arrow-right" style="margin-left: 500px;">
+                            <strong>5. Кассовый разрыв</strong>
+                            <span>Проверка остатков на счетах</span>
+                            <div class="badge b-crit">Money Check</div>
+                        </div>
+
+                        <div style="flex-grow: 1"></div>
+                        <!-- Post Event -->
+                        <div class="step" style="margin-right: 20px;">
+                            <strong>9. Финалка</strong>
+                            <span>Сбор актов, P&L Факт</span>
+                            <div class="badge b-ok">Profit?</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 3: Stakeholders -->
+                <div class="lane">
+                    <div class="lane-header role-stake">Заказчик /<br>Стейкхолдеры</div>
+                    <div class="track">
+                        <!-- Start -->
+                        <div class="step arrow-right" style="margin-left: 50px;">
+                            <strong>1.2 Апрув</strong>
+                            <span>Утверждение Концепции</span>
+                        </div>
+
+                        <!-- T-30 -->
+                        <div class="step arrow-right" style="margin-left: 550px;">
+                            <strong>4.1 Отмашка</strong>
+                            <span>Подпись на проведение</span>
+                            <div class="badge b-ok">Signed</div>
+                        </div>
+
+                        <div style="flex-grow: 1"></div>
+                    </div>
+                </div>
+
+                <!-- LANE 4: Team Operations -->
+                <div class="lane">
+                    <div class="lane-header role-team">Команда<br>(Sync)</div>
+                    <div class="track">
+                        <div style="width: 200px;"></div>
+
+                        <div class="step arrow-right">
+                            <strong>2.1 Ритм</strong>
+                            <span>Еженедельные планерки</span>
+                            <div class="badge b-wait">Weekly</div>
+                        </div>
+
+                        <!-- Near Event -->
+                        <div class="step arrow-right" style="margin-left: 500px;">
+                            <strong>6. Сценарий</strong>
+                            <span>Читак Run of Show</span>
+                        </div>
+
+                        <div style="flex-grow: 1"></div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const slider = document.getElementById('zoomRange');
+        const chart = document.getElementById('chartArea');
+
+        slider.oninput = function() {
+            const val = this.value;
+            chart.style.transform = `scale(${val})`;
+            if(val < 1) {
+                chart.style.height = (100 / val) + "%";
+                chart.style.width = (100 / val) + "%";
+            } else {
+                chart.style.height = "100%";
+                chart.style.width = "100%";
+            }
+        }
+    </script>
+</body>
+</html>

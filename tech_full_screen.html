@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Tech Production (Full Screen Fit)</title>
+    <style>
+        :root {
+            --bg-color: #F4F5F7;
+            --lane-header-width: 140px;
+            --card-width: 140px;
+            --border-color: #90A4AE;
+            
+            /* Tech Colors */
+            --role-td: #CFD8DC;
+            --role-venue: #FFE0B2;
+            --role-rental: #BBDEFB;
+            --role-ops: #C8E6C9;
+            
+            --status-crit: #D32F2F;
+            --status-ok: #388E3C;
+            --status-wait: #F9A825;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            color: #263238;
+            height: 100vh; /* ЖЕСТКО: Высота экрана */
+            display: flex;
+            flex-direction: column; /* Вертикальная колонка: Шапка + Схема */
+            overflow: hidden; /* Запрет скролла страницы */
+        }
+
+        /* 1. Header Block (Fixed Height) */
+        .header-panel {
+            flex: 0 0 auto; /* Не сжиматься */
+            background: white;
+            padding: 10px 20px;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 40px; /* Компактная шапка */
+            z-index: 100;
+        }
+
+        h2 { margin: 0; font-size: 16px; display: inline-block; }
+        .zoom-controls { font-size: 12px; display: flex; align-items: center; gap: 10px; }
+
+        /* 2. Main Wrapper (Fills remaining height) */
+        .main-wrapper {
+            flex: 1; /* Занимает все остальное место */
+            position: relative;
+            overflow: hidden; /* Скрываем лишнее, зумим внутри */
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 3. Scroll Container (Horizontal Scroll only) */
+        .scroll-container {
+            width: 100%;
+            height: 100%;
+            overflow-x: auto; /* Горизонтальный скролл разрешен */
+            overflow-y: hidden; /* Вертикальный запрещен */
+            background: white;
+        }
+
+        /* 4. Grid Container (The actual chart) */
+        .swimlane-container {
+            display: flex;
+            flex-direction: column; /* Вертикальный стек дорожек */
+            height: 100%; /* Растянуться на всю высоту родителя */
+            min-width: 1200px; /* Минимальная ширина, чтобы контент не плющило */
+            transform-origin: top left; /* Точка зума */
+            transition: transform 0.2s ease-out;
+        }
+
+        /* 5. Lanes (The Magic Part) */
+        .lane {
+            flex: 1; /* <--- ГЛАВНОЕ: Делит высоту поровну */
+            display: flex;
+            align-items: center; /* Центрируем контент вертикально */
+            border-bottom: 1px solid var(--border-color);
+            min-height: 0; /* Разрешаем сжиматься меньше контента если надо */
+            box-sizing: border-box;
+        }
+        .lane:last-child { border-bottom: none; }
+
+        .lane-header {
+            width: var(--lane-header-width);
+            height: 100%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 11px;
+            text-transform: uppercase;
+            border-right: 2px solid var(--border-color);
+            padding: 5px;
+            text-align: center;
+            background: inherit; /* Цвет берется из класса роли */
+            position: sticky;
+            left: 0;
+            z-index: 10;
+        }
+
+        /* Role Colors */
+        .role-td    { background-color: var(--role-td); border-right-color: #90A4AE; }
+        .role-venue { background-color: var(--role-venue); border-right-color: #FFB74D; }
+        .role-rental{ background-color: var(--role-rental); border-right-color: #64B5F6; }
+        .role-ops   { background-color: var(--role-ops); border-right-color: #81C784; }
+
+        /* Track */
+        .track {
+            flex-grow: 1;
+            height: 100%;
+            display: flex;
+            align-items: center; /* Карточки всегда по центру дорожки */
+            padding: 0 20px;
+            position: relative;
+            gap: 30px;
+        }
+
+        /* Phase Lines */
+        .phase-line {
+            position: absolute;
+            top: 0; bottom: 0;
+            border-left: 1px dashed #90A4AE;
+            z-index: 0;
+            pointer-events: none;
+        }
+        .ph-1 { left: 380px; }
+        .ph-2 { left: 800px; }
+        .ph-3 { left: 1050px; }
+
+        .phase-label {
+            position: absolute;
+            top: 5px;
+            font-size: 9px;
+            color: #546E7A;
+            background: rgba(255,255,255,0.8);
+            padding: 1px 4px;
+            border: 1px solid #CFD8DC;
+            font-weight: bold;
+        }
+
+        /* Steps (Compact) */
+        .step {
+            background: white;
+            border: 1px solid #B0BEC5;
+            border-radius: 4px;
+            padding: 5px 8px;
+            width: var(--card-width);
+            font-size: 10px;
+            position: relative;
+            z-index: 2;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            flex-shrink: 0;
+            max-height: 80%; /* Чтобы не вылезали за пределы дорожки при сжатии */
+            overflow: hidden;
+        }
+        
+        .step strong { display: block; margin-bottom: 2px; font-size: 11px; color: #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+        .step span { font-size: 10px; color: #546E7A; line-height: 1.1; }
+
+        /* Arrows */
+        .arrow-right::after {
+            content: '→';
+            position: absolute;
+            right: -20px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #B0BEC5;
+            font-size: 14px;
+        }
+
+        /* Badges */
+        .badge {
+            display: inline-block;
+            padding: 1px 3px;
+            border-radius: 2px;
+            font-size: 8px;
+            font-weight: bold;
+            color: white;
+            margin-top: 3px;
+            align-self: flex-start;
+        }
+        .b-crit { background: var(--status-crit); }
+        .b-ok   { background: var(--status-ok); }
+        .b-wait { background: var(--status-wait); }
+
+        /* Spacers */
+        .sp-sm { width: 40px; flex-shrink: 0; }
+        .sp-md { width: 120px; flex-shrink: 0; }
+        .sp-lg { width: 220px; flex-shrink: 0; }
+
+    </style>
+</head>
+<body>
+
+    <!-- Header Panel with Zoom -->
+    <div class="header-panel">
+        <h2>Технический Продакшн (Full Screen)</h2>
+        <div class="zoom-controls">
+            <span>ZOOM:</span>
+            <input type="range" id="zoomRange" min="0.6" max="1.1" step="0.05" value="1.0">
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-wrapper">
+        <div class="scroll-container">
+            <div class="swimlane-container" id="chartArea">
+                
+                <!-- Lines -->
+                <div class="phase-line ph-1"><div class="phase-label">PRE-PROD</div></div>
+                <div class="phase-line ph-2"><div class="phase-label">SETUP (-1)</div></div>
+                <div class="phase-line ph-3"><div class="phase-label">SHOW (0)</div></div>
+
+                <!-- LANE 1 -->
+                <div class="lane">
+                    <div class="lane-header role-td">Технический<br>Директор</div>
+                    <div class="track">
+                        <div class="step arrow-right">
+                            <strong>1. Site Survey</strong>
+                            <span>Выезд, замеры</span>
+                            <div class="badge b-crit">Аудит</div>
+                        </div>
+
+                        <div class="step arrow-right">
+                            <strong>2. Смета</strong>
+                            <span>Выбор подрядчика</span>
+                        </div>
+
+                        <div class="sp-lg"></div>
+
+                        <div class="step arrow-right">
+                            <strong>6. Приемка</strong>
+                            <span>Контроль монтажа</span>
+                        </div>
+
+                        <div class="step">
+                            <strong>10. Show Caller</strong>
+                            <span>Управление эфиром</span>
+                            <div class="badge b-crit">Live</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 2 -->
+                <div class="lane">
+                    <div class="lane-header role-venue">Площадка</div>
+                    <div class="track">
+                        <div class="sp-sm"></div>
+
+                        <div class="step arrow-right">
+                            <strong>1.1 Интернет</strong>
+                            <span>Тест LAN линии</span>
+                            <div class="badge b-ok">>50 Mbit</div>
+                        </div>
+
+                        <div class="sp-lg"></div>
+                        <div class="sp-sm"></div>
+
+                        <div class="step arrow-right">
+                            <strong>5. Электрика</strong>
+                            <span>Щиты 380В/32А</span>
+                            <div class="badge b-wait">Power</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 3 -->
+                <div class="lane">
+                    <div class="lane-header role-rental">Рентал<br>(Оборудование)</div>
+                    <div class="track">
+                        <div class="sp-md"></div>
+                        
+                        <div class="step arrow-right">
+                            <strong>3. Склад</strong>
+                            <span>Комплектация</span>
+                        </div>
+
+                        <div class="sp-md"></div>
+
+                        <div class="step arrow-right">
+                            <strong>4. Логистика</strong>
+                            <span>Завоз кофров</span>
+                        </div>
+
+                        <div class="step arrow-right">
+                            <strong>7. Монтаж</strong>
+                            <span>Сборка экранов</span>
+                        </div>
+
+                        <div class="step">
+                            <strong>11. Демонтаж</strong>
+                            <span>Сбор после шоу</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 4 -->
+                <div class="lane">
+                    <div class="lane-header role-ops">Инженеры</div>
+                    <div class="track">
+                        <div class="sp-lg"></div>
+                        <div class="sp-lg"></div>
+                        <div class="sp-sm"></div>
+                        
+                        <div class="step arrow-right">
+                            <strong>8. Тесты</strong>
+                            <span>Холодный прогон</span>
+                            <div class="badge b-wait">System Check</div>
+                        </div>
+
+                        <div class="step">
+                            <strong>9. Саундчек</strong>
+                            <span>Настройка звука</span>
+                            <div class="badge b-ok">Sound Check</div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const slider = document.getElementById('zoomRange');
+        const chart = document.getElementById('chartArea');
+
+        // Zoom logic
+        slider.oninput = function() {
+            const val = this.value;
+            // Масштабируем
+            chart.style.transform = `scale(${val})`;
+            
+            // Важный хак: при зуме меняем высоту контейнера, чтобы убрать пустоты или скролл
+            if(val < 1) {
+                chart.style.height = (100 / val) + "%";
+                chart.style.width = (100 / val) + "%";
+            } else {
+                chart.style.height = "100%";
+                chart.style.width = "100%";
+            }
+        }
+    </script>
+</body>
+</html>

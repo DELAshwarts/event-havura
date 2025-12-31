@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Partnership Timeline (Deadlines)</title>
+    <style>
+        :root {
+            --bg-color: #F4F5F7;
+            --lane-header-width: 140px;
+            --card-width: 145px;
+            --border-color: #CFD8DC;
+            
+            /* Roles */
+            --role-manager: #E0F7FA; /* Cyan */
+            --role-partner: #FFF8E1; /* Gold */
+            --role-mkt: #F3E5F5;     /* Purple */
+            --role-log: #E8F5E9;     /* Green */
+            
+            --status-money: #4CAF50;
+            --status-alert: #F44336;
+            --status-wait: #FF9800;
+            
+            --line-color: #546E7A;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            color: #2C3E50;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* HEADER */
+        .header-panel {
+            flex: 0 0 auto;
+            background: white;
+            padding: 10px 20px;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 45px;
+            z-index: 200;
+        }
+        h2 { margin: 0; font-size: 16px; }
+
+        /* MAIN WRAPPER */
+        .main-wrapper {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .scroll-container {
+            width: 100%;
+            height: 100%;
+            overflow-x: auto;
+            overflow-y: hidden;
+            background: white;
+        }
+
+        .swimlane-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-width: 1500px;
+            transform-origin: top left;
+            transition: transform 0.2s ease-out;
+        }
+
+        /* TIMELINE HEADER ROW */
+        .timeline-header-row {
+            height: 40px;
+            background: #F8F9FA;
+            border-bottom: 2px solid #B0BEC5;
+            position: relative;
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        
+        .timeline-placeholder {
+            width: var(--lane-header-width);
+            border-right: 2px solid var(--border-color);
+            height: 100%;
+            background: #ECEFF1;
+            flex-shrink: 0;
+            position: sticky;
+            left: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            color: #78909C;
+        }
+
+        /* OVERLAY LINES */
+        .overlay-lines {
+            position: absolute;
+            top: 40px;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .v-line {
+            position: absolute;
+            top: 0; bottom: 0;
+            width: 1px;
+            background-color: var(--line-color);
+        }
+
+        /* Positions */
+        .pos-start { left: 160px; border-left: 1px solid #ccc; width: 0; }
+        .pos-30 { left: 500px; border-width: 2px; border-color: #388E3C; } /* Money Deadline */
+        .pos-14 { left: 900px; border-width: 2px; border-color: #D32F2F; } /* Print Deadline */
+        .pos-7  { left: 1200px; border-width: 2px; border-color: #F57C00; } /* Tech Freeze */
+        .pos-0  { left: 1400px; border-width: 3px; border-color: #000; }    /* Event */
+
+        /* Labels */
+        .t-label {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 10px;
+            font-weight: bold;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            white-space: nowrap;
+            z-index: 60;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .lbl-start { background: #78909C; left: 160px; }
+        .lbl-30 { background: #388E3C; left: 500px; }
+        .lbl-14 { background: #D32F2F; left: 900px; }
+        .lbl-7  { background: #F57C00; left: 1200px; }
+        .lbl-0  { background: #000; left: 1400px; }
+
+        /* Zones */
+        .zone-print {
+            position: absolute;
+            top: 0; bottom: 0;
+            left: 900px; width: 300px;
+            background: rgba(244, 67, 54, 0.05); /* Print danger zone */
+            z-index: 0;
+            border-left: 1px solid #ffcdd2;
+        }
+
+        /* LANES */
+        .lane {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            position: relative;
+        }
+        .lane:last-child { border-bottom: none; }
+
+        .lane-header {
+            width: var(--lane-header-width);
+            height: 100%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 11px;
+            text-transform: uppercase;
+            border-right: 2px solid var(--border-color);
+            padding: 5px;
+            text-align: center;
+            background: inherit;
+            position: sticky;
+            left: 0;
+            z-index: 40;
+        }
+
+        /* Role Styles */
+        .role-manager { background-color: var(--role-manager); border-right-color: #B2EBF2; }
+        .role-partner { background-color: var(--role-partner); border-right-color: #FFECB3; }
+        .role-mkt     { background-color: var(--role-mkt); border-right-color: #E1BEE7; }
+        .role-log     { background-color: var(--role-log); border-right-color: #C8E6C9; }
+
+        /* Track & Cards */
+        .track {
+            flex-grow: 1;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            position: relative;
+        }
+
+        .step {
+            background: white;
+            border: 1px solid #B0BEC5;
+            border-radius: 4px;
+            padding: 8px;
+            width: var(--card-width);
+            font-size: 11px;
+            position: relative;
+            z-index: 10;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            flex-shrink: 0;
+            max-height: 85%;
+        }
+        
+        .step strong { display: block; margin-bottom: 2px; font-size: 11px; color: #000; }
+        .step span { font-size: 10px; color: #546E7A; line-height: 1.1; }
+
+        .arrow-right::after {
+            content: '→';
+            position: absolute;
+            right: -25px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #90A4AE;
+            font-size: 16px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 1px 4px;
+            border-radius: 2px;
+            font-size: 9px;
+            font-weight: bold;
+            color: white;
+            margin-top: 3px;
+            align-self: flex-start;
+        }
+        .b-money { background: var(--status-money); }
+        .b-alert { background: var(--status-alert); }
+        .b-wait  { background: var(--status-wait); }
+
+    </style>
+</head>
+<body>
+
+    <div class="header-panel">
+        <div>
+            <h2>Партнеры: Временная шкала (Timeline)</h2>
+            <span style="font-size: 12px; color: #78909C;">Критическая точка: T-14 (Print Deadline)</span>
+        </div>
+        <div style="font-size: 12px;">
+            ZOOM: <input type="range" id="zoomRange" min="0.6" max="1.1" step="0.05" value="1.0">
+        </div>
+    </div>
+
+    <div class="main-wrapper">
+        <div class="scroll-container">
+            <div class="swimlane-container" id="chartArea">
+                
+                <!-- TIMELINE LABELS -->
+                <div class="timeline-header-row">
+                    <div class="timeline-placeholder">TIMELINE</div>
+                    <div class="t-label lbl-start">START SALES</div>
+                    <div class="t-label lbl-30">T-30: PAYMENT</div>
+                    <div class="t-label lbl-14">T-14: PRINT DEADLINE</div>
+                    <div class="t-label lbl-7">T-7: TECH FREEZE</div>
+                    <div class="t-label lbl-0">EVENT DAY</div>
+                </div>
+
+                <!-- OVERLAY LINES -->
+                <div class="overlay-lines">
+                    <div class="zone-print"></div> <!-- Print Danger Zone -->
+                    
+                    <div class="v-line pos-start"></div>
+                    <div class="v-line pos-30"></div>
+                    <div class="v-line pos-14"></div>
+                    <div class="v-line pos-7"></div>
+                    <div class="v-line pos-0"></div>
+                </div>
+
+                <!-- LANE 1: Sales Manager -->
+                <div class="lane">
+                    <div class="lane-header role-manager">Sales<br>Manager</div>
+                    <div class="track">
+                        <!-- Start -->
+                        <div class="step arrow-right" style="margin-left: 20px;">
+                            <strong>1. Оффер</strong>
+                            <span>Рассылка пакетов</span>
+                        </div>
+
+                        <!-- Before T-30 -->
+                        <div class="step arrow-right" style="margin-left: 50px;">
+                            <strong>2. Договор</strong>
+                            <span>Выставление счета</span>
+                        </div>
+
+                        <!-- Before T-14 -->
+                        <div class="step arrow-right" style="margin-left: 170px;">
+                            <strong>3. Onboarding</strong>
+                            <span>Сбор материалов</span>
+                            <div class="badge b-wait">Материалы</div>
+                        </div>
+
+                        <div style="flex-grow: 1"></div>
+                        <div class="step" style="margin-right: 50px;">
+                            <strong>9. Отчет</strong>
+                            <span>Фото + Акты</span>
+                            <div class="badge b-money">Retention</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 2: Partner -->
+                <div class="lane">
+                    <div class="lane-header role-partner">Партнер</div>
+                    <div class="track">
+                        <div style="width: 320px;"></div>
+
+                        <!-- Align near T-30 -->
+                        <div class="step arrow-right">
+                            <strong>2.1 Оплата</strong>
+                            <span>Перевод средств</span>
+                            <div class="badge b-money">$$$</div>
+                        </div>
+
+                        <!-- Before T-14 -->
+                        <div class="step arrow-right" style="margin-left: 80px;">
+                            <strong>4. Логотипы</strong>
+                            <span>Векторы, Ролики</span>
+                        </div>
+
+                        <!-- Before T-7 -->
+                        <div class="step arrow-right" style="margin-left: 50px;">
+                            <strong>6. Стенд</strong>
+                            <span>Схема застройки</span>
+                        </div>
+                        
+                        <div style="flex-grow: 1"></div>
+                        <div class="step" style="margin-right: 20px;">
+                            <strong>8. Заезд</strong>
+                            <span>Монтаж и работа</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 3: Marketing -->
+                <div class="lane">
+                    <div class="lane-header role-mkt">Маркетинг</div>
+                    <div class="track">
+                        <div style="width: 730px;"></div>
+
+                        <!-- Before T-14 -->
+                        <div class="step arrow-right">
+                            <strong>5. Сайт</strong>
+                            <span>Размещение лого</span>
+                        </div>
+
+                        <!-- AT T-14 -->
+                        <div class="step" style="margin-left: 30px;">
+                            <strong>7. Печать</strong>
+                            <span>Сдача в типографию</span>
+                            <div class="badge b-alert">Точка невозврата</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 4: Logistics -->
+                <div class="lane">
+                    <div class="lane-header role-log">Логистика</div>
+                    <div class="track">
+                        <div style="width: 1050px;"></div>
+
+                        <!-- AT T-7 -->
+                        <div class="step arrow-right">
+                            <strong>6.1 Валидация</strong>
+                            <span>Проверка Электрики</span>
+                            <div class="badge b-wait">Stop Config</div>
+                        </div>
+
+                        <div class="step" style="margin-left: 50px;">
+                            <strong>8.1 Подключение</strong>
+                            <span>Точка 220В</span>
+                            <div class="badge b-money">On-site</div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const slider = document.getElementById('zoomRange');
+        const chart = document.getElementById('chartArea');
+
+        slider.oninput = function() {
+            const val = this.value;
+            chart.style.transform = `scale(${val})`;
+            if(val < 1) {
+                chart.style.height = (100 / val) + "%";
+                chart.style.width = (100 / val) + "%";
+            } else {
+                chart.style.height = "100%";
+                chart.style.width = "100%";
+            }
+        }
+    </script>
+</body>
+</html>

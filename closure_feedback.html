@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Project Closure & Feedback Cycle</title>
+    <style>
+        :root {
+            --bg-color: #F4F5F7;
+            --lane-header-width: 150px;
+            --card-width: 145px;
+            --border-color: #CFD8DC;
+            
+            /* Roles */
+            --role-km: #E0F7FA;      /* Cyan - Knowledge Mgr/Admin */
+            --role-pm: #ECEFF1;      /* Gray - PM */
+            --role-team: #FFF3E0;    /* Orange - Team Feedback */
+            --role-fin: #FFEBEE;     /* Red - Finance */
+            
+            --status-done: #4CAF50;
+            --status-wait: #FF9800;
+            --status-crit: #F44336;
+            --status-info: #2196F3;
+            
+            --line-color: #546E7A;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            color: #263238;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* HEADER */
+        .header-panel {
+            flex: 0 0 auto;
+            background: white;
+            padding: 10px 20px;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 45px;
+            z-index: 200;
+        }
+        h2 { margin: 0; font-size: 16px; }
+
+        /* MAIN WRAPPER */
+        .main-wrapper {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .scroll-container {
+            width: 100%;
+            height: 100%;
+            overflow-x: auto;
+            overflow-y: hidden;
+            background: white;
+        }
+
+        .swimlane-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-width: 1600px;
+            transform-origin: top left;
+            transition: transform 0.2s ease-out;
+        }
+
+        /* TIMELINE HEADER ROW */
+        .timeline-header-row {
+            height: 40px;
+            background: #F8F9FA;
+            border-bottom: 2px solid #B0BEC5;
+            position: relative;
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        
+        .timeline-placeholder {
+            width: var(--lane-header-width);
+            border-right: 2px solid var(--border-color);
+            height: 100%;
+            background: #ECEFF1;
+            flex-shrink: 0;
+            position: sticky;
+            left: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            color: #78909C;
+        }
+
+        /* OVERLAY LINES */
+        .overlay-lines {
+            position: absolute;
+            top: 40px;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .v-line {
+            position: absolute;
+            top: 0; bottom: 0;
+            width: 1px;
+            background-color: var(--line-color);
+        }
+
+        /* Positions */
+        /* Phase 0 is at Start */
+        .pos-start { left: 170px; border-left: 2px solid #2196F3; } /* SETUP */
+        
+        /* The Gap represents the active project duration */
+        
+        /* Post Event Phase */
+        .pos-plus1 { left: 600px; border-width: 2px; border-color: #F9A825; } /* T+1 HOT WASH */
+        .pos-plus7 { left: 900px; border-width: 1px; border-style: dashed; }  /* T+7 Docs */
+        .pos-plus14 { left: 1200px; border-width: 2px; border-color: #D32F2F; } /* T+14 FINANCIAL CLOSE */
+        .pos-plus30 { left: 1500px; border-width: 3px; border-color: #000; }    /* T+30 ARCHIVE */
+
+        /* Labels */
+        .t-label {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 10px;
+            font-weight: bold;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            white-space: nowrap;
+            z-index: 60;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .lbl-start { background: #2196F3; left: 170px; }
+        .lbl-plus1 { background: #F9A825; left: 600px; }
+        .lbl-plus7 { background: #78909C; left: 900px; }
+        .lbl-plus14 { background: #D32F2F; left: 1200px; }
+        .lbl-plus30 { background: #000; left: 1500px; }
+
+        /* Zones */
+        .zone-gap {
+            position: absolute;
+            top: 0; bottom: 0;
+            left: 250px; width: 300px;
+            background: repeating-linear-gradient(
+              45deg,
+              #ffffff,
+              #ffffff 10px,
+              #f0f0f0 10px,
+              #f0f0f0 20px
+            );
+            opacity: 0.5;
+            z-index: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #999;
+            font-weight: bold;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        
+        .zone-archive {
+            position: absolute;
+            top: 0; bottom: 0;
+            left: 1500px; right: 0;
+            background: #E0E0E0;
+            z-index: 0;
+        }
+
+        /* LANES */
+        .lane {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            position: relative;
+        }
+        .lane:last-child { border-bottom: none; }
+
+        .lane-header {
+            width: var(--lane-header-width);
+            height: 100%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 11px;
+            text-transform: uppercase;
+            border-right: 2px solid var(--border-color);
+            padding: 5px;
+            text-align: center;
+            background: inherit;
+            position: sticky;
+            left: 0;
+            z-index: 40;
+        }
+
+        /* Role Styles */
+        .role-km { background-color: var(--role-km); border-right-color: #80DEEA; }
+        .role-pm { background-color: var(--role-pm); border-right-color: #B0BEC5; }
+        .role-team { background-color: var(--role-team); border-right-color: #FFCC80; }
+        .role-fin { background-color: var(--role-fin); border-right-color: #EF9A9A; }
+
+        /* Track & Cards */
+        .track {
+            flex-grow: 1;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            position: relative;
+        }
+
+        .step {
+            background: white;
+            border: 1px solid #B0BEC5;
+            border-radius: 4px;
+            padding: 8px;
+            width: var(--card-width);
+            font-size: 11px;
+            position: relative;
+            z-index: 10;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            flex-shrink: 0;
+            max-height: 85%;
+        }
+        
+        .step strong { display: block; margin-bottom: 2px; font-size: 11px; color: #000; }
+        .step span { font-size: 10px; color: #546E7A; line-height: 1.1; }
+
+        .arrow-right::after {
+            content: '→';
+            position: absolute;
+            right: -25px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #90A4AE;
+            font-size: 16px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 1px 4px;
+            border-radius: 2px;
+            font-size: 9px;
+            font-weight: bold;
+            color: white;
+            margin-top: 3px;
+            align-self: flex-start;
+        }
+        .b-crit { background: var(--status-crit); }
+        .b-ok   { background: var(--status-done); }
+        .b-wait { background: var(--status-wait); }
+        .b-info { background: var(--status-info); }
+
+    </style>
+</head>
+<body>
+
+    <div class="header-panel">
+        <div>
+            <h2>Закрытие и База Знаний (Knowledge Cycle)</h2>
+            <span style="font-size: 12px; color: #78909C;">От Настройки (Start) до Архивации (T+30)</span>
+        </div>
+        <div style="font-size: 12px;">
+            ZOOM: <input type="range" id="zoomRange" min="0.6" max="1.1" step="0.05" value="1.0">
+        </div>
+    </div>
+
+    <div class="main-wrapper">
+        <div class="scroll-container">
+            <div class="swimlane-container" id="chartArea">
+                
+                <!-- TIMELINE LABELS -->
+                <div class="timeline-header-row">
+                    <div class="timeline-placeholder">TIMELINE</div>
+                    <div class="t-label lbl-start">PHASE 0: SETUP</div>
+                    
+                    <!-- Labels for Post Event -->
+                    <div class="t-label lbl-plus1">T+1: HOT WASH</div>
+                    <div class="t-label lbl-plus7">T+7: DOCS</div>
+                    <div class="t-label lbl-plus14">T+14: FIN CLOSE</div>
+                    <div class="t-label lbl-plus30">T+30: ARCHIVE</div>
+                </div>
+
+                <!-- OVERLAY LINES -->
+                <div class="overlay-lines">
+                    <!-- Visual Gap indicating the event execution -->
+                    <div class="zone-gap">PROJECT DURATION</div>
+                    <div class="zone-archive"></div>
+                    
+                    <div class="v-line pos-start"></div>
+                    <div class="v-line pos-plus1"></div>
+                    <div class="v-line pos-plus7"></div>
+                    <div class="v-line pos-plus14"></div>
+                    <div class="v-line pos-plus30"></div>
+                </div>
+
+                <!-- LANE 1: Admin / Knowledge Mgr -->
+                <div class="lane">
+                    <div class="lane-header role-km">Admin /<br>Knowledge</div>
+                    <div class="track">
+                        <!-- PHASE 0 SETUP -->
+                        <div class="step arrow-right" style="margin-left: 20px;">
+                            <strong>1. Структура G-Drive</strong>
+                            <span>Папки (01_Legal, 02_Design...)</span>
+                            <div class="badge b-info">Taxonomy</div>
+                        </div>
+                        
+                        <div class="step arrow-right" style="margin-top:5px; margin-left: 20px; position:absolute; top: 60px;">
+                            <strong>1.1 Slack Channels</strong>
+                            <span>#general, #random, #urgent</span>
+                        </div>
+
+                        <!-- BIG GAP -->
+                        <div style="width: 1000px;"></div>
+
+                        <!-- T+14 Cleanup -->
+                        <div class="step arrow-right">
+                            <strong>5. Чистка</strong>
+                            <span>Удаление драфтов и дублей</span>
+                        </div>
+
+                        <!-- T+30 Archive -->
+                        <div class="step" style="margin-left: 100px;">
+                            <strong>7. READ-ONLY</strong>
+                            <span>Блокировка прав на редактирование</span>
+                            <div class="badge b-ok">Museum</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 2: Project Manager -->
+                <div class="lane">
+                    <div class="lane-header role-pm">Project<br>Manager</div>
+                    <div class="track">
+                        <div style="width: 450px;"></div> <!-- Gap -->
+
+                        <!-- T+3 Hot Wash -->
+                        <div class="step arrow-right" style="margin-left: 150px;">
+                            <strong>2. Hot Wash</strong>
+                            <span>Сбор эмоций и факапов (без протокола)</span>
+                            <div class="badge b-wait">Zoom/Offline</div>
+                        </div>
+
+                        <!-- T+14 Post Mortem -->
+                        <div class="step arrow-right" style="margin-left: 450px;">
+                            <strong>6. Post-Mortem</strong>
+                            <span>Итоговый отчет (Lessons Learned)</span>
+                            <div class="badge b-crit">Report</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 3: Team & Volunteers -->
+                <div class="lane">
+                    <div class="lane-header role-team">Команда /<br>Волонтеры</div>
+                    <div class="track">
+                        <div style="width: 450px;"></div>
+
+                        <!-- T+1 NPS -->
+                        <div class="step arrow-right" style="margin-left: 100px;">
+                            <strong>2.1 Survey</strong>
+                            <span>Опрос удовлетворенности (NPS)</span>
+                        </div>
+
+                        <!-- T+7 Retro -->
+                        <div class="step arrow-right" style="margin-left: 150px;">
+                            <strong>3. Дебрифинг</strong>
+                            <span>Встречи по отделам</span>
+                            <div class="badge b-info">Internal</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 4: Finance & Legal -->
+                <div class="lane">
+                    <div class="lane-header role-fin">Финансы<br>& Юристы</div>
+                    <div class="track">
+                        <div style="width: 750px;"></div>
+
+                        <!-- T+7 Collection -->
+                        <div class="step arrow-right" style="margin-left: 150px;">
+                            <strong>4. Сбор «первички»</strong>
+                            <span>Сканы/Оригиналы актов</span>
+                        </div>
+
+                        <!-- T+14 CLOSE -->
+                        <div class="step arrow-right" style="margin-left: 150px;">
+                            <strong>4.1 Финальный P&L</strong>
+                            <span>Сведение факт. бюджета</span>
+                            <div class="badge b-crit">Hard Close</div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const slider = document.getElementById('zoomRange');
+        const chart = document.getElementById('chartArea');
+
+        slider.oninput = function() {
+            const val = this.value;
+            chart.style.transform = `scale(${val})`;
+            if(val < 1) {
+                chart.style.height = (100 / val) + "%";
+                chart.style.width = (100 / val) + "%";
+            } else {
+                chart.style.height = "100%";
+                chart.style.width = "100%";
+            }
+        }
+    </script>
+</body>
+</html>

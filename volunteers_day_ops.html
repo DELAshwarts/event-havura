@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Volunteer Operations Day</title>
+    <style>
+        :root {
+            --bg-color: #F4F5F7;
+            --lane-header-width: 140px;
+            --card-width: 135px;
+            --border-color: #CFD8DC;
+            
+            /* Roles */
+            --role-hq: #E0F2F1;      /* Teal - HQ/Coord */
+            --role-lead: #E1F5FE;    /* Light Blue - Team Leads */
+            --role-reg: #FFF3E0;     /* Orange - Registration Team */
+            --role-hall: #F3E5F5;    /* Purple - Hall/Flow Team */
+            
+            --status-rush: #D32F2F;  /* Red - High Load */
+            --status-ok: #388E3C;    /* Green - Normal */
+            --status-break: #8D6E63; /* Brown - Food */
+            
+            --line-color: #546E7A;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            color: #263238;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* HEADER */
+        .header-panel {
+            flex: 0 0 auto;
+            background: white;
+            padding: 10px 20px;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 45px;
+            z-index: 200;
+        }
+        h2 { margin: 0; font-size: 16px; }
+
+        /* MAIN WRAPPER */
+        .main-wrapper {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .scroll-container {
+            width: 100%;
+            height: 100%;
+            overflow-x: auto;
+            overflow-y: hidden;
+            background: white;
+        }
+
+        .swimlane-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-width: 1600px;
+            transform-origin: top left;
+            transition: transform 0.2s ease-out;
+        }
+
+        /* TIMELINE HEADER ROW */
+        .timeline-header-row {
+            height: 40px;
+            background: #F8F9FA;
+            border-bottom: 2px solid #B0BEC5;
+            position: relative;
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        
+        .timeline-placeholder {
+            width: var(--lane-header-width);
+            border-right: 2px solid var(--border-color);
+            height: 100%;
+            background: #ECEFF1;
+            flex-shrink: 0;
+            position: sticky;
+            left: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            color: #78909C;
+        }
+
+        /* OVERLAY LINES */
+        .overlay-lines {
+            position: absolute;
+            top: 40px;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .v-line {
+            position: absolute;
+            top: 0; bottom: 0;
+            width: 1px;
+            background-color: var(--line-color);
+        }
+
+        /* Positions (Time based) */
+        .pos-0900 { left: 160px; border-left: 1px dashed #ccc; } /* CALL TIME */
+        .pos-1015 { left: 380px; border-width: 2px; border-color: #F9A825; } /* Briefing Done */
+        .pos-1030 { left: 450px; border-width: 2px; border-color: #D32F2F; } /* DOORS OPEN */
+        .pos-1100 { left: 600px; border-width: 2px; border-color: #388E3C; } /* START */
+        .pos-1330 { left: 900px; border-style: dashed; } /* Lunch Wave 1 */
+        .pos-1900 { left: 1500px; border-width: 3px; border-color: #000; }   /* End */
+
+        /* Labels */
+        .t-label {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 10px;
+            font-weight: bold;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            white-space: nowrap;
+            z-index: 60;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .lbl-0900 { background: #78909C; left: 160px; }
+        .lbl-1015 { background: #F9A825; left: 380px; }
+        .lbl-1030 { background: #D32F2F; left: 450px; }
+        .lbl-1100 { background: #388E3C; left: 600px; }
+        .lbl-1330 { background: #8D6E63; left: 900px; }
+        .lbl-1900 { background: #000; left: 1500px; }
+
+        /* Zones */
+        .zone-rush {
+            position: absolute;
+            top: 0; bottom: 0;
+            left: 450px; width: 150px; /* 10:30 - 11:30 */
+            background: rgba(244, 67, 54, 0.05); /* Peak Arrival */
+            z-index: 0;
+            border-left: 1px solid #ffcdd2;
+        }
+        
+        .zone-lunch {
+            position: absolute;
+            top: 0; bottom: 0;
+            left: 900px; width: 300px; /* Lunch Waves */
+            background: rgba(141, 110, 99, 0.05); 
+            z-index: 0;
+        }
+
+        /* LANES */
+        .lane {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            position: relative;
+        }
+        .lane:last-child { border-bottom: none; }
+
+        .lane-header {
+            width: var(--lane-header-width);
+            height: 100%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 11px;
+            text-transform: uppercase;
+            border-right: 2px solid var(--border-color);
+            padding: 5px;
+            text-align: center;
+            background: inherit;
+            position: sticky;
+            left: 0;
+            z-index: 40;
+        }
+
+        /* Role Styles */
+        .role-hq   { background-color: var(--role-hq); border-right-color: #80CBC4; }
+        .role-lead { background-color: var(--role-lead); border-right-color: #81D4FA; }
+        .role-reg  { background-color: var(--role-reg); border-right-color: #FFCC80; }
+        .role-hall { background-color: var(--role-hall); border-right-color: #CE93D8; }
+
+        /* Track & Cards */
+        .track {
+            flex-grow: 1;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            position: relative;
+        }
+
+        .step {
+            background: white;
+            border: 1px solid #B0BEC5;
+            border-radius: 4px;
+            padding: 8px;
+            width: var(--card-width);
+            font-size: 11px;
+            position: relative;
+            z-index: 10;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            flex-shrink: 0;
+            max-height: 85%;
+        }
+        
+        .step strong { display: block; margin-bottom: 2px; font-size: 11px; color: #000; }
+        .step span { font-size: 10px; color: #546E7A; line-height: 1.1; }
+
+        .arrow-right::after {
+            content: '→';
+            position: absolute;
+            right: -25px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #90A4AE;
+            font-size: 16px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 1px 4px;
+            border-radius: 2px;
+            font-size: 9px;
+            font-weight: bold;
+            color: white;
+            margin-top: 3px;
+            align-self: flex-start;
+        }
+        .b-rush { background: var(--status-rush); }
+        .b-ok   { background: var(--status-ok); }
+        .b-food { background: var(--status-break); }
+
+    </style>
+</head>
+<body>
+
+    <div class="header-panel">
+        <div>
+            <h2>День Волонтера (Operations)</h2>
+            <span style="font-size: 12px; color: #78909C;">Красная зона = Пик прихода гостей | Коричневая = Ротация обедов</span>
+        </div>
+        <div style="font-size: 12px;">
+            ZOOM: <input type="range" id="zoomRange" min="0.6" max="1.1" step="0.05" value="1.0">
+        </div>
+    </div>
+
+    <div class="main-wrapper">
+        <div class="scroll-container">
+            <div class="swimlane-container" id="chartArea">
+                
+                <!-- TIMELINE LABELS -->
+                <div class="timeline-header-row">
+                    <div class="timeline-placeholder">08:00 PREP</div>
+                    <div class="t-label lbl-0900">09:00 CALL TIME</div>
+                    <div class="t-label lbl-1015">10:15 POSITIONS</div>
+                    <div class="t-label lbl-1030">10:30 DOORS</div>
+                    <div class="t-label lbl-1100">11:00 START</div>
+                    <div class="t-label lbl-1330">13:30 LUNCH START</div>
+                    <div class="t-label lbl-1900">19:00 CHECKOUT</div>
+                </div>
+
+                <!-- OVERLAY LINES -->
+                <div class="overlay-lines">
+                    <div class="zone-rush"></div>
+                    <div class="zone-lunch"></div>
+                    
+                    <div class="v-line pos-0900"></div>
+                    <div class="v-line pos-1015"></div>
+                    <div class="v-line pos-1030"></div>
+                    <div class="v-line pos-1100"></div>
+                    <div class="v-line pos-1330"></div>
+                    <div class="v-line pos-1900"></div>
+                </div>
+
+                <!-- LANE 1: Coordinator (HQ) -->
+                <div class="lane">
+                    <div class="lane-header role-hq">Штаб (Coord)</div>
+                    <div class="track">
+                        <!-- 09:00 -->
+                        <div class="step arrow-right" style="margin-left: 160px;">
+                            <strong>1. Чек-ин</strong>
+                            <span>Выдача мерча</span>
+                        </div>
+
+                        <!-- 09:30 -->
+                        <div class="step arrow-right" style="margin-left: 20px;">
+                            <strong>2. Инструктаж</strong>
+                            <span>Общий сбор</span>
+                            <div class="badge b-ok">Briefing</div>
+                        </div>
+
+                        <!-- 10:30 -->
+                        <div class="step arrow-right" style="margin-left: 130px;">
+                            <strong>3. Контроль</strong>
+                            <span>Мониторинг очередей</span>
+                            <div class="badge b-rush">RUSH</div>
+                        </div>
+
+                        <!-- 13:30 -->
+                        <div class="step arrow-right" style="margin-left: 320px;">
+                            <strong>4. Ротация</strong>
+                            <span>Управление обедами</span>
+                        </div>
+                        
+                        <div style="flex-grow: 1"></div>
+                        <div class="step" style="margin-right: 20px;">
+                            <strong>9. Финиш</strong>
+                            <span>Сбор бейджей / Подарки</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 2: Team Leads -->
+                <div class="lane">
+                    <div class="lane-header role-lead">Тим-лидеры</div>
+                    <div class="track">
+                        <div style="width: 250px;"></div>
+
+                        <!-- 09:45 -->
+                        <div class="step arrow-right">
+                            <strong>2.1 Развод</strong>
+                            <span>Расстановка по зонам</span>
+                        </div>
+
+                        <!-- 10:15 -->
+                        <div class="step arrow-right" style="margin-left: 20px;">
+                            <strong>2.2 Радио-чек</strong>
+                            <span>Проверка связи</span>
+                            <div class="badge b-ok">Ready</div>
+                        </div>
+
+                        <div style="width: 200px;"></div>
+
+                        <!-- During Event -->
+                        <div class="step arrow-right">
+                            <strong>5. Слежение</strong>
+                            <span>Замены уставших</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 3: Registration Team (High Load Start) -->
+                <div class="lane">
+                    <div class="lane-header role-reg">Регистрация</div>
+                    <div class="track">
+                        <div style="width: 380px;"></div>
+
+                        <!-- 10:15 Ready -->
+                        <div class="step arrow-right">
+                            <strong>3. Готовность</strong>
+                            <span>Сканеры включены</span>
+                        </div>
+
+                        <!-- 10:30 RUSH -->
+                        <div class="step arrow-right" style="margin-left: 10px;">
+                            <strong>4. Вход гостей</strong>
+                            <span>Выдача бейджей</span>
+                            <div class="badge b-rush">PEAK LOAD</div>
+                        </div>
+
+                        <!-- 12:00 Redistribution -->
+                        <div class="step arrow-right" style="margin-left: 100px;">
+                            <strong>5. Переброс</strong>
+                            <span>50% уходят на помощь залам</span>
+                            <div class="badge b-ok">Shift</div>
+                        </div>
+
+                        <!-- Lunch Wave 1 (Early) -->
+                        <div class="step" style="margin-left: 20px;">
+                            <strong>6. Обед (Волна 1)</strong>
+                            <span>Едят первыми</span>
+                            <div class="badge b-food">Rest</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LANE 4: Hall & Flow Team -->
+                <div class="lane">
+                    <div class="lane-header role-hall">Навигация / Зал</div>
+                    <div class="track">
+                        <div style="width: 380px;"></div>
+
+                        <!-- 10:15 -->
+                        <div class="step arrow-right">
+                            <strong>3. Позиции</strong>
+                            <span>Стоят на точках</span>
+                        </div>
+
+                        <!-- 10:30 -->
+                        <div class="step arrow-right" style="margin-left: 10px;">
+                            <strong>4. Поток</strong>
+                            <span>Направление людей</span>
+                        </div>
+
+                        <!-- 11:00 Start -->
+                        <div class="step arrow-right" style="margin-left: 60px;">
+                            <strong>5. Зал / Микрофон</strong>
+                            <span>Рассадка, Q&A</span>
+                            <div class="badge b-ok">Work</div>
+                        </div>
+
+                        <!-- Lunch Wave 2 (Late) -->
+                        <div class="step" style="margin-left: 180px;">
+                            <strong>6. Обед (Волна 2)</strong>
+                            <span>Едят вторыми</span>
+                            <div class="badge b-food">Rest</div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const slider = document.getElementById('zoomRange');
+        const chart = document.getElementById('chartArea');
+
+        slider.oninput = function() {
+            const val = this.value;
+            chart.style.transform = `scale(${val})`;
+            if(val < 1) {
+                chart.style.height = (100 / val) + "%";
+                chart.style.width = (100 / val) + "%";
+            } else {
+                chart.style.height = "100%";
+                chart.style.width = "100%";
+            }
+        }
+    </script>
+</body>
+</html>
